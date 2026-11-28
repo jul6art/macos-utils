@@ -14,6 +14,17 @@ info = json.load(open(f"{WORK}/crop.json"))
 src = cv2.imread(f"{WORK}/source.png"); H, W = src.shape[:2]
 mask = np.load(f"{WORK}/paste_mask.npy").astype(np.float32)
 if mask.ndim == 2: mask = mask[..., None]
+# Only the face moves: the expressions are laid in over the face, its jaw's way down included, and fade out
+# around it, so that they hold the face alone (and the package, a third of the portrait).
+face = json.load(open(f"{WORK}/landmarks.json"))[0]
+def P(name):
+    return np.array([[x * W, (1 - y) * H] for x, y in face[name]], np.float32)
+contour = P("contour"); unit = float(np.ptp(contour[:, 0]))
+moving = np.zeros((H, W), np.uint8)
+cv2.fillConvexPoly(moving, cv2.convexHull(np.vstack([contour, P("leftBrow"), P("rightBrow")]).astype(np.int32)), 1)
+grow = int(0.08 * unit); moving = cv2.dilate(moving, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * grow + 1,) * 2))
+drop = int(0.12 * unit); moving = cv2.dilate(moving, np.ones((drop, 1), np.uint8), anchor=(0, drop - 1))
+mask = mask * cv2.GaussianBlur(moving.astype(np.float32), (0, 0), 0.03 * unit)[..., None]
 M = np.array(info["M_c2o"], np.float64)[:2]
 scale = float(np.linalg.norm(M[:, 0]))                  # a pixel of the model's 512 crop, in the portrait
 def paste(expr4):
@@ -44,7 +55,6 @@ for yi in range(ny):
         flows[yi, pi, ..., 0] = f[..., 0] / (W / 2); flows[yi, pi, ..., 1] = f[..., 1] / (H / 2)
 flows.astype("<f2").tofile(f"{OUT}/flows.bin")
 # The eyes' band (0...1 of the portrait, y down): where a blink lays the closed lids.
-face = json.load(open(f"{WORK}/landmarks.json"))[0]
 eyes = np.array(face["leftEye"] + face["rightEye"] + face["leftBrow"] + face["rightBrow"])
 band = [eyes[:, 0].min() - 0.06, 1 - eyes[:, 1].max() - 0.03, eyes[:, 0].max() + 0.06, 1 - eyes[:, 1].min() + 0.05]
 # The head's box, hair included, down to the chin (0...1 of the portrait, y down): the window frames it.
