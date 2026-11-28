@@ -23,8 +23,9 @@ public struct HoloSettings: Sendable {
     /// Where the viewer stands, seen from the screen (x right, y up, −1 to 1): the head turns towards them
     /// (§ 8.2, point 7, the parallax).
     public var viewer = SIMD2<Float>.zero
-    /// A night behind the face (§ 9.4): a hologram's fine light is lost on a pale or busy desktop.
-    public var backdrop = false
+    /// A night behind the face (§ 9.4), one of the shader's six (1 to 6), or none (0): a hologram's fine light
+    /// is lost on a pale or busy desktop.
+    public var backdrop = 0
     /// Where the drawing sits on its screen, in pixels from the screen's bottom left, and the screen's size:
     /// the night is drawn in the screen's coordinates, so that two faces side by side share one.
     public var screenOrigin = SIMD2<Float>.zero
@@ -383,7 +384,7 @@ public final class HoloRenderer: @unchecked Sendable {
             glitch: settings.glitches ? (elapsed < 0.1 ? 1 : Self.glitch(time)) : 0,
             projector: settings.projector ? 1 : 0, realism: model.surfaces.isEmpty ? 0 : settings.realism,
             halo: settings.halo, scanlines: settings.scanlines, background: settings.background,
-            backdrop: settings.backdrop ? 1 : 0,
+            backdrop: Float(settings.backdrop),
             screen: settings.screenSize.y > 0
                 ? SIMD4(lowHalf: settings.screenOrigin, highHalf: settings.screenSize)
                 : SIMD4(0, 0, Float(width), Float(height)))
