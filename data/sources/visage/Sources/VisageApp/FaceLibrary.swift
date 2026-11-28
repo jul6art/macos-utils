@@ -1,9 +1,10 @@
 import FaceAnimation
 import Foundation
 import HoloRenderer
+import Metal
 import SwiftUI
 
-/// The faces shipped in the app (Resources/Faces, built by tools/faces): their names, and their models.
+/// The faces shipped in the app (Resources/Faces, made by tools/portraits): their names, and their portraits.
 /// "points" is the charter's point head, always there.
 enum FaceLibrary {
     struct Entry: Decodable, Identifiable, Hashable {
@@ -25,12 +26,19 @@ enum FaceLibrary {
     /// What can be chosen: the faces, then the point head.
     static var choices: [Entry] { faces + [Entry(id: points, name: String(localized: "Points (logo)"))] }
 
-    /// The face's model; the point head when the face is unknown or its file unreadable.
+    /// The face's model; the point head when the face is unknown or its portrait unreadable.
     static func model(id: String) -> HeadModel {
-        guard id != points, let url = directory?.appending(path: "\(id).glb"), let head = try? MeshHead(url: url) else {
-            return PointHeadModel()
-        }
+        guard id != points, let url = directory?.appending(path: id, directoryHint: .isDirectory),
+            let device = MTLCreateSystemDefaultDevice(), let head = try? PortraitHead(directory: url, device: device)
+        else { return PointHeadModel() }
         return head
+    }
+
+    /// The face to show for a saved choice: the first portrait for one the app no longer has (the 3D heads
+    /// before 0.3, spec, § 8.1).
+    static func known(_ id: String?) -> String {
+        if let id, id == points || faces.contains(where: { $0.id == id }) { return id }
+        return faces.first?.id ?? points
     }
 
     /// A head at rest on charbon, as `renderer` draws it: the thumbnails and the snapshots' sheet.
@@ -60,7 +68,9 @@ enum FaceLibrary {
         guard let renderer = HoloRenderer() else { return [:] }
         var images: [String: CGImage] = [:]
         for (index, id) in ids.enumerated() {
-            images[id] = portrait(model(id: id), renderer: renderer, width: 144, height: 180, seed: UInt32(index + 1))
+            // The portraits as photographs; the point head has no realism to take.
+            images[id] = portrait(
+                model(id: id), renderer: renderer, width: 144, height: 180, seed: UInt32(index + 1), realism: 1)
         }
         return images
     }

@@ -2,7 +2,6 @@ import CoreGraphics
 import FaceAnimation
 import Foundation
 import Metal
-import MetalKit
 import simd
 
 /// What the hologram looks like (spec, § 8.2, § 9.2).
@@ -42,68 +41,16 @@ public final class HoloRenderer: @unchecked Sendable {
     public let pixelFormat: MTLPixelFormat
     private let queue: MTLCommandQueue
     private let pointPipeline: MTLRenderPipelineState
-    private let occluderPipeline: MTLRenderPipelineState
     private let compositePipeline: MTLRenderPipelineState
-    /// Occluders write the depth; points are tested against it without writing it.
-    private let hiding: MTLDepthStencilState
-    private let hidden: MTLDepthStencilState
-    /// For the head that fades out: shown whole, whatever the new one hides.
-    private let unhidden: MTLDepthStencilState
+    /// The portraits (spec, § 8.1): drawn whole over the light buffer, in place of the points.
+    private let portraitPipeline: MTLRenderPipelineState
     private var pointBuffer: MTLBuffer
-    private var occluderBuffer: MTLBuffer?
     private var scene: MTLTexture?
-    private var depth: MTLTexture?
-    private let surfacePipeline: MTLRenderPipelineState
-    /// The surfaces' depth alone, cut-outs included, before their colour: a translucent face shows its
-    /// nearest layer only, not the inside of the skull behind it.
-    private let surfaceDepthPipeline: MTLRenderPipelineState
-    private let nearest: MTLDepthStencilState
-    /// The surfaces' buffers and textures, made the first time the realism asks for them.
-    private var surfaceDraws: [SurfaceDraw]?
-    private var uvBuffer: MTLBuffer?
-    /// Per point, the light that reaches it (`HeadModel.occlusion`), all of it when the model has none.
-    private var occlusionBuffer: MTLBuffer?
 
-    private struct SurfaceDraw {
-        let indices: MTLBuffer
-        let count: Int
-        let texture: MTLTexture
-        let look: SurfaceLook
-        /// Closed surfaces show their outer side only (else the inside of the cut neck shows under the
-        /// chin); strands, brows and lashes are cards seen from either side.
-        let cull: MTLCullMode
-    }
-
-    /// Same layout as `SurfaceLook` in the shaders.
-    private struct SurfaceLook {
-        var shine: Float
-        var sharpness: Float
-        var warmth: Float
-        var opacity: Float
-        /// The rim light at grazing angles. Added to the colour, it drew pale streaks along dark strands
-        /// seen edge on: dark parts take little of it.
-        var rim: Float
-        /// The texture's colour, darkened in the shade (the teeth inside the mouth).
-        var tone: Float
-        /// 1: laid softly by the texture's transparency, over what is already drawn (brows, lashes); 0: cut
-        /// out at half of it, hiding what is behind.
-        var soft: Float
-        /// How much the contact shadows darken it: fully the skin, a third of the hair (full, they put out the
-        /// curls of an afro).
-        var shade: Float = 1
-        /// How dark its deepest shadows go, where no lamp reaches: the inside of the mouth.
-        var cavity: Float = 0
-        /// How much its pale, unsaturated texels go ivory: the teeth, painted grey.
-        var whiten: Float = 0
-    }
-    /// The head drawn: the charter's point head, or a MakeHuman face. Set, it shows at once; `fade(to:)`
-    /// changes it gently.
+    /// The head drawn: a portrait, or the charter's point head. Set, it shows at once; `fade(to:)` changes it
+    /// gently.
     public var model: HeadModel {
-        didSet {
-            outgoing = nil
-            occluderBuffer = Self.occluderBuffer(model, device: device)
-            surfaceDraws = nil
-        }
+        didSet { outgoing = nil }
     }
     /// The head fading out, and when it began to (the first frame drawn after the change).
     private var outgoing: (model: HeadModel, start: Double?)?
@@ -154,7 +101,7 @@ public final class HoloRenderer: @unchecked Sendable {
     public init?(model: HeadModel = PointHeadModel(), pixelFormat: MTLPixelFormat = .bgra8Unorm) {
         self.model = model
         guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue(),
-            let library = try? device.makeLibrary(source: HoloShaders.source, options: Self.compileOptions)
+            let library = try? device.makeLibrary(source: HoloShaders.source, options: nil)
         else { return nil }
         self.device = device
         self.queue = queue
@@ -172,41 +119,16 @@ public final class HoloRenderer: @unchecked Sendable {
         points.colorAttachments[0].destinationRGBBlendFactor = .one
         points.colorAttachments[0].sourceAlphaBlendFactor = .one
         points.colorAttachments[0].destinationAlphaBlendFactor = .one
-        points.depthAttachmentPixelFormat = .depth32Float
 
-        // Depth only: no fragment function, nothing written to the light.
-        let occluders = MTLRenderPipelineDescriptor()
-        occluders.vertexFunction = library.makeFunction(name: "occluderVertex")
-        occluders.colorAttachments[0].pixelFormat = .rgba16Float
-        occluders.colorAttachments[0].writeMask = []
-        occluders.depthAttachmentPixelFormat = .depth32Float
-
-        let hiding = MTLDepthStencilDescriptor()
-        hiding.depthCompareFunction = .less
-        hiding.isDepthWriteEnabled = true
-        let hidden = MTLDepthStencilDescriptor()
-        hidden.depthCompareFunction = .lessEqual
-        hidden.isDepthWriteEnabled = false
-        // Surfaces are painted over what is behind them, a little or wholly as the realism grows.
-        let surfaces = MTLRenderPipelineDescriptor()
-        surfaces.vertexFunction = library.makeFunction(name: "surfaceVertex")
-        surfaces.fragmentFunction = library.makeFunction(name: "surfaceFragment")
-        surfaces.colorAttachments[0].pixelFormat = .rgba16Float
-        surfaces.colorAttachments[0].isBlendingEnabled = true
-        surfaces.colorAttachments[0].sourceRGBBlendFactor = .one
-        surfaces.colorAttachments[0].destinationRGBBlendFactor = .oneMinusSourceAlpha
-        surfaces.colorAttachments[0].sourceAlphaBlendFactor = .one
-        surfaces.colorAttachments[0].destinationAlphaBlendFactor = .oneMinusSourceAlpha
-        surfaces.depthAttachmentPixelFormat = .depth32Float
-        let surfaceDepth = surfaces.copy() as! MTLRenderPipelineDescriptor
-        surfaceDepth.colorAttachments[0].writeMask = []
-        let nearest = MTLDepthStencilDescriptor()
-        nearest.depthCompareFunction = .lessEqual
-        nearest.isDepthWriteEnabled = false
-
-        let unhidden = MTLDepthStencilDescriptor()
-        unhidden.depthCompareFunction = .always
-        unhidden.isDepthWriteEnabled = false
+        let portraits = MTLRenderPipelineDescriptor()
+        portraits.vertexFunction = library.makeFunction(name: "fullscreenVertex")
+        portraits.fragmentFunction = library.makeFunction(name: "portraitFragment")
+        portraits.colorAttachments[0].pixelFormat = .rgba16Float
+        portraits.colorAttachments[0].isBlendingEnabled = true
+        portraits.colorAttachments[0].sourceRGBBlendFactor = .one
+        portraits.colorAttachments[0].destinationRGBBlendFactor = .oneMinusSourceAlpha
+        portraits.colorAttachments[0].sourceAlphaBlendFactor = .one
+        portraits.colorAttachments[0].destinationAlphaBlendFactor = .oneMinusSourceAlpha
 
         let composite = MTLRenderPipelineDescriptor()
         composite.vertexFunction = library.makeFunction(name: "fullscreenVertex")
@@ -214,99 +136,15 @@ public final class HoloRenderer: @unchecked Sendable {
         composite.colorAttachments[0].pixelFormat = pixelFormat
 
         guard let pointPipeline = try? device.makeRenderPipelineState(descriptor: points),
-            let occluderPipeline = try? device.makeRenderPipelineState(descriptor: occluders),
             let compositePipeline = try? device.makeRenderPipelineState(descriptor: composite),
-            let surfacePipeline = try? device.makeRenderPipelineState(descriptor: surfaces),
-            let surfaceDepthPipeline = try? device.makeRenderPipelineState(descriptor: surfaceDepth),
-            let nearestState = device.makeDepthStencilState(descriptor: nearest),
-            let hidingState = device.makeDepthStencilState(descriptor: hiding),
-            let hiddenState = device.makeDepthStencilState(descriptor: hidden),
-            let unhiddenState = device.makeDepthStencilState(descriptor: unhidden),
+            let portraitPipeline = try? device.makeRenderPipelineState(descriptor: portraits),
             let pointBuffer = device.makeBuffer(
                 length: MemoryLayout<GPUPoint>.stride * max(model.pointCount, 1), options: .storageModeShared)
         else { return nil }
         self.pointPipeline = pointPipeline
-        self.occluderPipeline = occluderPipeline
         self.compositePipeline = compositePipeline
-        self.hiding = hidingState
-        self.hidden = hiddenState
-        self.unhidden = unhiddenState
-        self.surfacePipeline = surfacePipeline
-        self.surfaceDepthPipeline = surfaceDepthPipeline
-        self.nearest = nearestState
+        self.portraitPipeline = portraitPipeline
         self.pointBuffer = pointBuffer
-        occluderBuffer = Self.occluderBuffer(model, device: device)
-    }
-
-    /// The surfaces' two passes need the same depths to the last bit.
-    private static var compileOptions: MTLCompileOptions {
-        let options = MTLCompileOptions()
-        options.preserveInvariance = true
-        return options
-    }
-
-    /// The model's surfaces, ready to draw: made once per model, the first time they are needed.
-    private func surfaces() -> [SurfaceDraw] {
-        if let surfaceDraws { return surfaceDraws }
-        let loader = MTKTextureLoader(device: device)
-        let options: [MTKTextureLoader.Option: Any] = [.SRGB: false, .generateMipmaps: true, .allocateMipmaps: true]
-        var draws: [SurfaceDraw] = []
-        for surface in model.surfaces where !surface.triangles.isEmpty {
-            guard let texture = try? loader.newTexture(URL: surface.texture, options: options),
-                let indices = surface.triangles.withUnsafeBytes({
-                    device.makeBuffer(bytes: $0.baseAddress!, length: $0.count, options: .storageModeShared)
-                })
-            else { continue }
-            let look: SurfaceLook =
-                switch surface.material {
-                case .skin:
-                    SurfaceLook(
-                        shine: 0.06, sharpness: 24, warmth: 0.5, opacity: 1, rim: 0.12, tone: 1, soft: 0, cavity: 0.85)
-                case .eye: SurfaceLook(shine: 0.9, sharpness: 300, warmth: 0, opacity: 1, rim: 0, tone: 1, soft: 0)
-                // A broad, faint sheen: a sharp one made a plastic helmet of the darkest hair, in grey bands.
-                case .hair:
-                    SurfaceLook(
-                        shine: 0.012, sharpness: 6, warmth: 0.15, opacity: 1, rim: 0.02, tone: 1, soft: 0, shade: 0.3)
-                // The tongue, in the mouth's shade: darker than its texture, a moist glint.
-                case .matte:
-                    SurfaceLook(
-                        shine: 0.05, sharpness: 30, warmth: 0.3, opacity: 1, rim: 0, tone: 0.62, soft: 0, cavity: 1)
-                // Enamel: pale, a small gloss, only half darkened by the contact shadows, which baked with the
-                // whole face had made them grey, nearly black.
-                case .teeth:
-                    SurfaceLook(
-                        shine: 0.07, sharpness: 50, warmth: 0.1, opacity: 1, rim: 0, tone: 0.97, soft: 0, shade: 0.4,
-                        cavity: 0.5, whiten: 1)
-                case .fine: SurfaceLook(shine: 0.01, sharpness: 8, warmth: 0.1, opacity: 1, rim: 0, tone: 1, soft: 1)
-                }
-            let cull: MTLCullMode = surface.material == .skin || surface.material == .eye ? .back : .none
-            draws.append(
-                SurfaceDraw(indices: indices, count: surface.triangles.count, texture: texture, look: look, cull: cull))
-        }
-        let uvs = model.uvs
-        uvBuffer =
-            uvs.isEmpty
-            ? nil
-            : uvs.withUnsafeBytes {
-                device.makeBuffer(bytes: $0.baseAddress!, length: $0.count, options: .storageModeShared)
-            }
-        let occlusion = model.occlusion.count == uvs.count ? model.occlusion : [Float](repeating: 1, count: uvs.count)
-        occlusionBuffer =
-            occlusion.isEmpty
-            ? nil
-            : occlusion.withUnsafeBytes {
-                device.makeBuffer(bytes: $0.baseAddress!, length: $0.count, options: .storageModeShared)
-            }
-        surfaceDraws = draws
-        return draws
-    }
-
-    private static func occluderBuffer(_ model: HeadModel, device: MTLDevice) -> MTLBuffer? {
-        let indices = model.occluders
-        guard !indices.isEmpty else { return nil }
-        return indices.withUnsafeBytes {
-            device.makeBuffer(bytes: $0.baseAddress!, length: $0.count, options: .storageModeShared)
-        }
     }
 
     private func reserve(points: Int) {
@@ -330,13 +168,8 @@ public final class HoloRenderer: @unchecked Sendable {
             descriptor.usage = [.renderTarget, .shaderRead]
             descriptor.storageMode = .private
             scene = device.makeTexture(descriptor: descriptor)
-            let depthDescriptor = MTLTextureDescriptor.texture2DDescriptor(
-                pixelFormat: .depth32Float, width: width, height: height, mipmapped: false)
-            depthDescriptor.usage = [.renderTarget]
-            depthDescriptor.storageMode = .private
-            depth = device.makeTexture(descriptor: depthDescriptor)
         }
-        guard let scene, let depth else { return }
+        guard let scene else { return }
 
         var weights: (incoming: Float, outgoing: Float) = (1, 0)
         var elapsed = Double.infinity
@@ -382,7 +215,8 @@ public final class HoloRenderer: @unchecked Sendable {
             flicker: settings.glitches ? Self.flicker(time) : 1,
             pointScale: Float(height) * 0.0062 * model.pointScale,
             glitch: settings.glitches ? (elapsed < 0.1 ? 1 : Self.glitch(time)) : 0,
-            projector: settings.projector ? 1 : 0, realism: model.surfaces.isEmpty ? 0 : settings.realism,
+            projector: settings.projector ? 1 : 0,
+            realism: model is PortraitHead ? settings.realism : 0,
             halo: settings.halo, scanlines: settings.scanlines, background: settings.background,
             backdrop: Float(settings.backdrop),
             screen: settings.screenSize.y > 0
@@ -394,54 +228,21 @@ public final class HoloRenderer: @unchecked Sendable {
         light.colorAttachments[0].loadAction = .clear
         light.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
         light.colorAttachments[0].storeAction = .store
-        light.depthAttachment.texture = depth
-        light.depthAttachment.loadAction = .clear
-        light.depthAttachment.clearDepth = 1
-        light.depthAttachment.storeAction = .dontCare
         if let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: light) {
+            // The portraits first, the one fading out under the one coming in.
+            let portraits = [
+                (fadingOut as? PortraitHead, weights.outgoing), (model as? PortraitHead, weights.incoming),
+            ]
+            for case let (portrait?, opacity) in portraits where opacity > 0 {
+                drawPortrait(
+                    portrait, pose: pose, settings: settings, opacity: opacity, uniforms: uniforms, encoder: encoder)
+            }
             encoder.setVertexBuffer(pointBuffer, offset: 0, index: 0)
             encoder.setVertexBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 1)
-            let draws = uniforms.realism > 0 ? surfaces() : []
-            if !draws.isEmpty, let uvBuffer {
-                // The surfaces hide what is behind them, as the occluders do: their depth first, then their
-                // colour on the nearest layer only.
-                encoder.setVertexBuffer(uvBuffer, offset: 0, index: 2)
-                encoder.setVertexBuffer(occlusionBuffer, offset: 0, index: 3)
-                encoder.setFragmentBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 1)
-                encoder.setFrontFacing(.counterClockwise)  // glTF's
-                // Then the fine hairs, laid over them: tested against their depth, never writing it.
-                for (pipeline, state, soft) in [
-                    (surfaceDepthPipeline, hiding, false), (surfacePipeline, nearest, false),
-                    (surfacePipeline, nearest, true),
-                ] {
-                    encoder.setRenderPipelineState(pipeline)
-                    encoder.setDepthStencilState(state)
-                    for draw in draws where (draw.look.soft > 0) == soft {
-                        var look = draw.look
-                        look.opacity = uniforms.realism * weights.incoming
-                        encoder.setCullMode(draw.cull)
-                        encoder.setFragmentTexture(draw.texture, index: 0)
-                        encoder.setFragmentBytes(&look, length: MemoryLayout<SurfaceLook>.stride, index: 2)
-                        encoder.drawIndexedPrimitives(
-                            type: .triangle, indexCount: draw.count, indexType: .uint32, indexBuffer: draw.indices,
-                            indexBufferOffset: 0)
-                    }
-                }
-                encoder.setCullMode(.none)
-            } else if let occluderBuffer {
-                encoder.setRenderPipelineState(occluderPipeline)
-                encoder.setDepthStencilState(hiding)
-                encoder.drawIndexedPrimitives(
-                    type: .triangle, indexCount: occluderBuffer.length / MemoryLayout<UInt32>.stride,
-                    indexType: .uint32, indexBuffer: occluderBuffer, indexBufferOffset: 0)
-            }
             encoder.setRenderPipelineState(pointPipeline)
-            encoder.setDepthStencilState(hidden)
             encoder.setFragmentBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 1)
-            encoder.drawPrimitives(type: .point, vertexStart: 0, vertexCount: count)
-            if outgoingCount > 0 {
-                encoder.setDepthStencilState(unhidden)
-                encoder.drawPrimitives(type: .point, vertexStart: count, vertexCount: outgoingCount)
+            if count + outgoingCount > 0 {
+                encoder.drawPrimitives(type: .point, vertexStart: 0, vertexCount: count + outgoingCount)
             }
             encoder.endEncoding()
         }
@@ -458,6 +259,70 @@ public final class HoloRenderer: @unchecked Sendable {
             encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
             encoder.endEncoding()
         }
+    }
+
+    /// Same layout as `PortraitUniforms` in the shaders.
+    private struct PortraitUniforms {
+        var fit: SIMD4<Float>
+        var patch: SIMD4<Float>
+        var eyes: SIMD4<Float>
+        var mouth: SIMD4<Float>
+        var poseWeights: SIMD4<Float>
+        var poseLayers: SIMD4<Float>
+        var colour: SIMD4<Float>
+        var roll: SIMD4<Float>
+        var lid: Float
+        var realism: Float
+        var opacity: Float
+        var glow: Float
+        var aspect: Float
+        var pad0: Float = 0
+        var pad1: Float = 0
+        var pad2: Float = 0
+    }
+
+    /// A portrait into the light buffer (spec, § 8.1): its expression and pose for `pose`, turned towards the
+    /// viewer, fitted to the frame as the 3D head was.
+    private func drawPortrait(
+        _ portrait: PortraitHead, pose: FacePose, settings: HoloSettings, opacity: Float, uniforms: Uniforms,
+        encoder: MTLRenderCommandEncoder
+    ) {
+        let index = portrait.index
+        let frame = PortraitHead.frame(index, pose: pose, viewer: settings.viewer)
+        let size = SIMD2(Float(index.size[0]), Float(index.size[1]))
+        let patch = SIMD4(
+            Float(index.patch[0]) / size.x, Float(index.patch[1]) / size.y, Float(index.patch[2]) / size.x,
+            Float(index.patch[3]) / size.y)
+        func vector(_ picks: [PortraitHead.Pick], _ value: (PortraitHead.Pick) -> Float) -> SIMD4<Float> {
+            SIMD4(value(picks[0]), value(picks[1]), value(picks[2]), value(picks[3]))
+        }
+        var portraitUniforms = PortraitUniforms(
+            fit: Self.portraitFit(viewport: uniforms.viewport, portrait: size), patch: patch,
+            eyes: SIMD4(index.eyes[0], index.eyes[1], index.eyes[2], index.eyes[3]),
+            mouth: vector(frame.mouth) { $0.weight }, poseWeights: vector(frame.poses) { $0.weight },
+            poseLayers: vector(frame.poses) { Float($0.index) }, colour: uniforms.colour,
+            roll: SIMD4(cos(frame.roll), sin(frame.roll), 0.5, 0.8), lid: frame.lid, realism: settings.realism,
+            opacity: opacity, glow: uniforms.glow, aspect: size.x / size.y)
+        encoder.setRenderPipelineState(portraitPipeline)
+        encoder.setFragmentBytes(&portraitUniforms, length: MemoryLayout<PortraitUniforms>.stride, index: 0)
+        encoder.setFragmentTexture(portrait.base, index: 0)
+        for (slot, pick) in frame.mouth.enumerated() {
+            encoder.setFragmentTexture(portrait.expressions[pick.index], index: 1 + slot)
+        }
+        encoder.setFragmentTexture(portrait.halfShut ?? portrait.base, index: 5)
+        encoder.setFragmentTexture(portrait.shut ?? portrait.base, index: 6)
+        encoder.setFragmentTexture(portrait.matte, index: 7)
+        encoder.setFragmentTexture(portrait.flows, index: 8)
+        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+    }
+
+    /// The frame's 0...1 to the portrait's (scale, offset): the portrait fills the frame's height, or its width
+    /// when the frame is narrower than the face's own window, as the 3D head did; centred.
+    static func portraitFit(viewport: SIMD2<Float>, portrait: SIMD2<Float>) -> SIMD4<Float> {
+        let aspect = viewport.x / max(viewport.y, 1)
+        let zoom = min(1, aspect / frameAspect)
+        let scale = SIMD2<Float>(aspect / (portrait.x / portrait.y), 1) / zoom
+        return SIMD4(lowHalf: scale, highHalf: (SIMD2<Float>(1, 1) - scale) / 2)
     }
 
     /// Renders one frame offscreen: snapshots, and the offline video.

@@ -1,0 +1,194 @@
+import FaceAnimation
+import Foundation
+import Metal
+import MetalKit
+import simd
+
+/// A portrait (spec, § 8.1): a real face, made once from a still by tools/portraits. Its library holds the
+/// face's expressions, frontal (the mouth from closed to wide open, smiling or round; the lids half and wholly
+/// shut), and, for a grid of head poses, where each point of the turned face lies on the frontal one. A pose is
+/// drawn by warping the expression by the pose's flow: no two poses are ever laid over each other, so nothing
+/// shows twice.
+public final class PortraitHead: HeadModel, @unchecked Sendable {
+    /// portrait.json: the library's grids and where its images go.
+    public struct Index: Decodable, Sendable, Equatable {
+        /// The portrait's size in pixels.
+        public let size: [Int]
+        /// Where the expressions' images lie on the portrait: x, y (from the top left), width, height, pixels.
+        public let patch: [Int]
+        /// The mouth's openness and roundness of the expressions `o<i>r<j>`, 0 to 1.
+        public let open: [Float]
+        public let round: [Float]
+        /// The poses of the flows, in degrees, as the model that made them counts them: yaw positive turns the
+        /// face to the portrait's left, pitch positive bows it.
+        public let yaw: [Float]
+        public let pitch: [Float]
+        /// Each flow's size, width then height.
+        public let flowSize: [Int]
+        /// The eyes' band, where a blink lays the shut lids: x0, y0, x1, y1, 0 to 1 of the portrait, y down.
+        public let eyes: [Float]
+        /// The expressions' names, as their files.
+        public let expressions: [String]
+
+        public init(
+            size: [Int], patch: [Int], open: [Float], round: [Float], yaw: [Float], pitch: [Float], flowSize: [Int],
+            eyes: [Float], expressions: [String]
+        ) {
+            self.size = size
+            self.patch = patch
+            self.open = open
+            self.round = round
+            self.yaw = yaw
+            self.pitch = pitch
+            self.flowSize = flowSize
+            self.eyes = eyes
+            self.expressions = expressions
+        }
+    }
+
+    /// One of the library's images, and how much of it a frame takes.
+    public struct Pick: Equatable, Sendable {
+        public let index: Int
+        public let weight: Float
+    }
+
+    /// What a frame shows (spec, § 8.1): the four expressions around the mouth's state, the lids, the four poses
+    /// around the head's, and the tilt.
+    public struct Frame: Equatable, Sendable {
+        /// Indices into `Index.expressions`.
+        public var mouth: [Pick]
+        /// 0 open, 0.5 half shut, 1 shut.
+        public var lid: Float
+        /// Layers of the flows: yaw × pitch.count + pitch.
+        public var poses: [Pick]
+        /// The tilt, in radians, counter-clockwise on the screen.
+        public var roll: Float
+    }
+
+    public let index: Index
+    /// On the system's GPU, shared by every renderer that draws this face.
+    let base: MTLTexture
+    let expressions: [MTLTexture]
+    let matte: MTLTexture
+    /// One layer per pose of the grid: rg16Float, the offset in the portrait's 0...1.
+    let flows: MTLTexture
+
+    public var pointCount: Int { 0 }
+    public var normals: [SIMD4<Float>] { [] }
+    public var pointScale: Float { 1 }
+    public func shape(_ pose: FacePose, time: Double) -> [SIMD4<Float>] { [] }
+
+    public enum LoadError: Error {
+        case unreadable(String)
+    }
+
+    /// Reads the portrait in `directory`: its index, its images, its flows. A few hundred milliseconds: off the
+    /// main thread.
+    public init(directory: URL, device: MTLDevice) throws {
+        let json = try Data(contentsOf: directory.appending(path: "portrait.json"))
+        index = try JSONDecoder().decode(Index.self, from: json)
+        let loader = MTKTextureLoader(device: device)
+        let options: [MTKTextureLoader.Option: Any] = [
+            .SRGB: false, .textureUsage: MTLTextureUsage.shaderRead.rawValue,
+            .textureStorageMode: MTLStorageMode.private.rawValue,
+        ]
+        func image(_ name: String) throws -> MTLTexture {
+            try loader.newTexture(URL: directory.appending(path: name), options: options)
+        }
+        base = try image("base.jpg")
+        expressions = try index.expressions.map { try image("\($0).jpg") }
+        matte = try image("matte.png")
+
+        let (width, height) = (index.flowSize[0], index.flowSize[1])
+        let layers = index.yaw.count * index.pitch.count
+        let flowData = try Data(contentsOf: directory.appending(path: "flows.bin"))
+        let layerBytes = width * height * 2 * MemoryLayout<UInt16>.size
+        guard flowData.count == layerBytes * layers else { throw LoadError.unreadable("flows.bin") }
+        let descriptor = MTLTextureDescriptor()
+        descriptor.textureType = .type2DArray
+        descriptor.pixelFormat = .rg16Float
+        descriptor.width = width
+        descriptor.height = height
+        descriptor.arrayLength = layers
+        descriptor.usage = .shaderRead
+        descriptor.storageMode = .shared
+        guard let flows = device.makeTexture(descriptor: descriptor) else { throw LoadError.unreadable("flows") }
+        flowData.withUnsafeBytes { bytes in
+            for layer in 0..<layers {
+                flows.replace(
+                    region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0, slice: layer,
+                    withBytes: bytes.baseAddress! + layer * layerBytes, bytesPerRow: width * 4,
+                    bytesPerImage: layerBytes)
+            }
+        }
+        self.flows = flows
+    }
+
+    // MARK: - From the pose to the library
+
+    /// How open the mouth is, 0 to 1, from FaceAnimator's jaw: at rest it barely parts (0.04 to 0.08), speaking
+    /// it goes up to about 0.7.
+    public static func openness(_ pose: FacePose) -> Float {
+        min(max((pose[.jawOpen] - 0.09) / 0.6, 0), 1)
+    }
+
+    /// How round the lips are, 0 to 1: the funnel of the rounded vowels (o, ou), 0.7 at most.
+    public static func roundness(_ pose: FacePose) -> Float {
+        min(max(pose[.mouthFunnel] / 0.6, 0), 1)
+    }
+
+    /// How shut the lids are, 0 to 1, above their rest.
+    public static func lid(_ pose: FacePose) -> Float {
+        let closed = max(pose[.eyeBlinkLeft], pose[.eyeBlinkRight])
+        return min(max((closed - FaceAnimator.restingLid) / (1 - FaceAnimator.restingLid), 0), 1)
+    }
+
+    /// The head's pose as the library counts it, in degrees: the pose the renderer gives a 3D head (the head's
+    /// own, then turned towards the viewer by up to 13° sideways and 7° up or down), with the model's signs: its
+    /// yaw turns the face to its own right, its pitch bows it, where Visage turns it to the screen's right and
+    /// raises it.
+    public static func angles(head: SIMD3<Float>, viewer: SIMD2<Float>) -> (yaw: Float, pitch: Float) {
+        let degrees: Float = 180 / .pi
+        let turn = head.y + viewer.x * 0.22
+        let raise = head.x + viewer.y * 0.12
+        return (-turn * degrees, -raise * degrees)
+    }
+
+    /// The grid's two values around `value` (clamped to the grid), and how far between them it lies.
+    static func bracket(_ grid: [Float], _ value: Float) -> (lower: Int, upper: Int, t: Float) {
+        guard grid.count > 1 else { return (0, 0, 0) }
+        let clamped = min(max(value, grid[0]), grid[grid.count - 1])
+        var lower = 0
+        while lower < grid.count - 2 && grid[lower + 1] <= clamped { lower += 1 }
+        let span = grid[lower + 1] - grid[lower]
+        return (lower, lower + 1, span > 0 ? (clamped - grid[lower]) / span : 0)
+    }
+
+    /// What the library shows for `pose`, its head turned towards `viewer`.
+    public static func frame(_ index: Index, pose: FacePose, viewer: SIMD2<Float>) -> Frame {
+        let open = bracket(index.open, openness(pose))
+        let round = bracket(index.round, roundness(pose))
+        func expression(_ o: Int, _ r: Int) -> Int { index.expressions.firstIndex(of: "o\(o)r\(r)") ?? 0 }
+        let mouth = [
+            Pick(index: expression(open.lower, round.lower), weight: (1 - open.t) * (1 - round.t)),
+            Pick(index: expression(open.lower, round.upper), weight: (1 - open.t) * round.t),
+            Pick(index: expression(open.upper, round.lower), weight: open.t * (1 - round.t)),
+            Pick(index: expression(open.upper, round.upper), weight: open.t * round.t),
+        ]
+        let (yaw, pitch) = angles(head: pose.head, viewer: viewer)
+        let y = bracket(index.yaw, yaw)
+        let p = bracket(index.pitch, pitch)
+        let columns = index.pitch.count
+        let poses = [
+            Pick(index: y.lower * columns + p.lower, weight: (1 - y.t) * (1 - p.t)),
+            Pick(index: y.lower * columns + p.upper, weight: (1 - y.t) * p.t),
+            Pick(index: y.upper * columns + p.lower, weight: y.t * (1 - p.t)),
+            Pick(index: y.upper * columns + p.upper, weight: y.t * p.t),
+        ]
+        return Frame(mouth: mouth, lid: lid(pose), poses: poses, roll: pose.head.z)
+    }
+
+    /// The images a lid shows: half shut, then shut.
+    var halfShut: MTLTexture? { index.expressions.firstIndex(of: "half").map { expressions[$0] } }
+    var shut: MTLTexture? { index.expressions.firstIndex(of: "blink").map { expressions[$0] } }
+}

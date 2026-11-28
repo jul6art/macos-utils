@@ -1,0 +1,116 @@
+import Foundation
+import Metal
+import Testing
+import simd
+
+@testable import FaceAnimation
+@testable import HoloRenderer
+
+@Suite("The portraits")
+struct PortraitTests {
+    private static let faces = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .appending(path: "../../Resources/Faces").standardized
+
+    private struct Entry: Decodable { let id: String }
+
+    private static var ids: [String] {
+        guard let data = try? Data(contentsOf: faces.appending(path: "faces.json")) else { return [] }
+        return (try? JSONDecoder().decode([Entry].self, from: data).map(\.id)) ?? []
+    }
+
+    /// A small library: two openings, two roundnesses, a 3 × 3 grid of poses.
+    private let index = PortraitHead.Index(
+        size: [100, 80], patch: [0, 0, 100, 80], open: [0, 1], round: [0, 1], yaw: [-10, 0, 10], pitch: [-5, 0, 5],
+        flowSize: [8, 6], eyes: [0.2, 0.3, 0.8, 0.5], expressions: ["o0r0", "o0r1", "o1r0", "o1r1", "half", "blink"])
+
+    private func pose(_ shapes: [(FaceShape, Float)] = [], head: SIMD3<Float> = .zero) -> FacePose {
+        var pose = FacePose()
+        for (shape, weight) in shapes { pose[shape] = weight }
+        pose.head = head
+        return pose
+    }
+
+    private func weight(of name: String, in picks: [PortraitHead.Pick]) -> Float {
+        picks.filter { index.expressions[$0.index] == name }.map(\.weight).reduce(0, +)
+    }
+
+    @Test("the shipped portraits load, light, each with its expressions, its matte and its flows")
+    func shipped() throws {
+        let device = try #require(MTLCreateSystemDefaultDevice())
+        #expect(Self.ids.count >= 2)
+        for id in Self.ids {
+            let directory = Self.faces.appending(path: id)
+            let head = try PortraitHead(directory: directory, device: device)
+            let index = head.index
+            #expect(index.expressions.count == index.open.count * index.round.count + 2, "\(id)")
+            #expect(head.expressions.count == index.expressions.count)
+            #expect(head.flows.arrayLength == index.yaw.count * index.pitch.count)
+            #expect(index.yaw.contains(0) && index.pitch.contains(0))
+            let files = try FileManager.default.contentsOfDirectory(
+                at: directory, includingPropertiesForKeys: [.fileSizeKey])
+            let bytes = try files.reduce(0) { $0 + (try $1.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) }
+            #expect(bytes < 8_000_000, "\(id): \(bytes) bytes")
+        }
+    }
+
+    @Test("a mouth at rest shows the closed expression; speaking opens it, a round vowel rounds it")
+    func mouth() {
+        let rest = PortraitHead.frame(index, pose: pose([(.jawOpen, 0.06)]), viewer: .zero)
+        #expect(weight(of: "o0r0", in: rest.mouth) == 1)
+        let wide = PortraitHead.frame(index, pose: pose([(.jawOpen, 0.69)]), viewer: .zero)
+        #expect(weight(of: "o1r0", in: wide.mouth) == 1)
+        let round = PortraitHead.frame(index, pose: pose([(.jawOpen, 0.69), (.mouthFunnel, 0.6)]), viewer: .zero)
+        #expect(weight(of: "o1r1", in: round.mouth) == 1)
+        let halfway = PortraitHead.frame(index, pose: pose([(.jawOpen, 0.39)]), viewer: .zero)
+        #expect(abs(weight(of: "o0r0", in: halfway.mouth) - 0.5) < 1e-4)
+        #expect(abs(weight(of: "o1r0", in: halfway.mouth) - 0.5) < 1e-4)
+    }
+
+    @Test("every frame's weights add up to one and stay in the library, whatever the pose")
+    func weights() {
+        for step in 0..<40 {
+            let t = Float(step) / 39
+            let frame = PortraitHead.frame(
+                index, pose: pose([(.jawOpen, t), (.mouthFunnel, 1 - t)], head: SIMD3(t - 0.5, 0.6 - t, 0)),
+                viewer: SIMD2(2 * t - 1, 1 - 2 * t))
+            #expect(abs(frame.mouth.map(\.weight).reduce(0, +) - 1) < 1e-5)
+            #expect(abs(frame.poses.map(\.weight).reduce(0, +) - 1) < 1e-5)
+            #expect(frame.mouth.allSatisfy { index.expressions.indices.contains($0.index) })
+            #expect(frame.poses.allSatisfy { (0..<9).contains($0.index) })
+        }
+    }
+
+    @Test("the face turns towards the viewer as the 3D head did: the model counts the other way")
+    func towardsTheViewer() {
+        let right = PortraitHead.angles(head: .zero, viewer: SIMD2(1, 0))
+        #expect(right.yaw < -12 && right.yaw > -13.5 && right.pitch == 0)
+        let above = PortraitHead.angles(head: .zero, viewer: SIMD2(0, 1))
+        #expect(above.pitch < -6.5 && above.pitch > -7.5 && above.yaw == 0)
+        // At rest, facing the viewer: the frontal pose alone.
+        let frame = PortraitHead.frame(index, pose: pose(), viewer: .zero)
+        #expect(frame.poses.first { $0.weight == 1 }?.index == 1 * 3 + 1)
+    }
+
+    @Test("the lids: open at rest, half shut halfway, shut in a blink")
+    func lids() {
+        #expect(PortraitHead.lid(pose([(.eyeBlinkLeft, FaceAnimator.restingLid)])) == 0)
+        #expect(PortraitHead.lid(pose([(.eyeBlinkLeft, 1), (.eyeBlinkRight, 1)])) == 1)
+        #expect(abs(PortraitHead.lid(pose([(.eyeBlinkRight, 0.55)])) - 0.5) < 1e-5)
+    }
+
+    @Test("a value beyond the grid takes its end")
+    func bracket() {
+        #expect(PortraitHead.bracket([0, 1, 2], -3) == (0, 1, 0))
+        #expect(PortraitHead.bracket([0, 1, 2], 5) == (1, 2, 1))
+        #expect(PortraitHead.bracket([0, 1, 2], 1.5) == (1, 2, 0.5))
+    }
+
+    @Test("the portrait fills the face's window in height, centred; a narrower one shows it whole across")
+    func fit() {
+        let own = HoloRenderer.portraitFit(viewport: SIMD2(420, 520), portrait: SIMD2(1212, 1008))
+        #expect(own.y == 1 && own.w == 0)
+        #expect(abs(own.x * 1212 / 1008 - 420.0 / 520.0) < 1e-4 && abs(own.z - (1 - own.x) / 2) < 1e-6)
+        let narrow = HoloRenderer.portraitFit(viewport: SIMD2(200, 520), portrait: SIMD2(1212, 1008))
+        #expect(narrow.y > 1)
+    }
+}

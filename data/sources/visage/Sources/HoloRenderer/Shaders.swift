@@ -33,86 +33,16 @@ enum HoloShaders {
             GPUPoint p = points[id];
             float4 world = u.model * float4(p.position.xyz, 1.0);
             float3 n = normalize((u.model * float4(p.normal.xyz, 0.0)).xyz);
-            // Tested against the occluders a hair's breadth towards the camera, about 1.5 mm: a point on
-            // the skin is not hidden by the skin it sits on.
-            float4 tested = world + float4(0.0, 0.0, 0.015, 0.0);
             float rim = 1.0 - saturate(n.z);
             // Points turned away (the back of the head, the far side of an eyeball) fade out, as on a
             // surface lit from the front: the cloud reads as a face, not as a tangle.
             float facing = smoothstep(-0.35, 0.15, n.z);
             PointOut out;
             out.position = u.viewProjection * world;
-            out.position.z = (u.viewProjection * tested).z / (u.viewProjection * tested).w * out.position.w;
             out.size = max(p.position.w * u.pointScale * (0.75 + 1.1 * rim * rim) * (0.4 + 0.6 * facing), 0.0);
             out.light = p.normal.w * (0.55 + 0.65 * rim * facing) * (0.8 + 0.4 * u.glow) * facing
                 * (1.0 - u.realism);
             return out;
-        }
-
-        // 0. What hides: the skin and the eyeballs, into the depth buffer only, from the same points.
-        vertex float4 occluderVertex(uint id [[vertex_id]], const device GPUPoint* points [[buffer(0)]],
-                                     constant Uniforms& u [[buffer(1)]]) {
-            return u.viewProjection * (u.model * float4(points[id].position.xyz, 1.0));
-        }
-
-        // 0'. The face as a surface, for the realistic end (§ 8.3): textured, lit by a key light from above
-        // and the left, a fill from the right and a rim; tinted like the hologram while it is faint.
-        // Invariant: the depth pass and the colour pass must land on exactly the same depth.
-        struct SurfaceOut { float4 position [[position, invariant]]; float3 normal; float2 uv; float height; float occlusion; };
-        struct SurfaceLook { float shine; float sharpness; float warmth; float opacity; float rim; float tone; float soft; float shade; float cavity; float whiten; };
-
-        vertex SurfaceOut surfaceVertex(uint id [[vertex_id]], const device GPUPoint* points [[buffer(0)]],
-                                        constant Uniforms& u [[buffer(1)]], const device float2* uvs [[buffer(2)]],
-                                        const device float* occlusion [[buffer(3)]]) {
-            SurfaceOut out;
-            out.position = u.viewProjection * (u.model * float4(points[id].position.xyz, 1.0));
-            out.normal = (u.model * float4(points[id].normal.xyz, 0.0)).xyz;
-            out.uv = uvs[id];
-            out.occlusion = occlusion[id];
-            out.height = points[id].position.y;
-            return out;
-        }
-
-        fragment float4 surfaceFragment(SurfaceOut in [[stage_in]], texture2d<float> albedo [[texture(0)]],
-                                        constant Uniforms& u [[buffer(1)]], constant SurfaceLook& look [[buffer(2)]]) {
-            constexpr sampler s(filter::linear, mip_filter::linear, address::repeat);
-            float4 texel = albedo.sample(s, in.uv);
-            if (texel.a < (look.soft > 0.5 ? 0.02 : 0.5)) discard_fragment();
-            float3 n = normalize(in.normal);
-            if (n.z < 0.0) n = -n;  // cards and folds are seen from either side
-            float3 key = normalize(float3(-0.45, 0.5, 0.75));
-            float3 fill = normalize(float3(0.7, 0.05, 0.45));
-            float3 albedoLinear = texel.rgb * texel.rgb * look.tone * look.tone;
-            // Enamel: MakeHuman's teeth are painted grey, their crevices dark. Their pale, unsaturated texels go
-            // ivory, as bright as they were light; the gums, red, keep their colour.
-            float top = max(albedoLinear.r, max(albedoLinear.g, albedoLinear.b));
-            float saturation = (top - min(albedoLinear.r, min(albedoLinear.g, albedoLinear.b))) / max(top, 1e-3);
-            float enamel = look.whiten * (1.0 - smoothstep(0.15, 0.35, saturation));
-            float luma = dot(albedoLinear, float3(0.299, 0.587, 0.114));
-            albedoLinear = mix(albedoLinear, float3(0.84, 0.8, 0.72) * saturate(0.62 + 0.7 * sqrt(luma)), enamel);
-            float wrapped = saturate((dot(n, key) + look.warmth) / (1.0 + look.warmth));
-            // Contact shadows (tools/faces bakes them): the soft light from all around, the fill and the
-            // shine fall into them; the key, a lamp, only partly.
-            float ao = mix(1.0, in.occlusion, look.shade);
-            float3 lit = albedoLinear * (0.2 * ao + 0.95 * wrapped * mix(1.0, ao, 0.6) + 0.3 * saturate(dot(n, fill)) * ao);
-            // Light through the skin: warm where light turns to shade.
-            lit += albedoLinear * float3(0.5, 0.12, 0.05) * look.warmth * wrapped * (1.0 - wrapped);
-            lit += pow(saturate(dot(n, normalize(key + float3(0.0, 0.0, 1.0)))), look.sharpness) * look.shine * ao;
-            lit += pow(1.0 - saturate(n.z), 3.0) * look.rim * ao;
-            // Deep in the contact shadows, inside the mouth above all, no lamp reaches: the tongue and the
-            // inner lips, lit as the cheeks, made a pale pink hole behind the teeth.
-            lit *= mix(1.0, smoothstep(0.05, 0.55, in.occlusion), look.cavity);
-            // Highlights roll off instead of clipping: lit past white, pale skins went flat, a chalk mask.
-            // Below the knee nothing changes (dark skins kept their modelling).
-            float knee = 0.55;
-            float3 over = max(lit - knee, 0.0);
-            float3 rolled = min(lit, knee) + (1.0 - knee) * (1.0 - exp(-over / (1.0 - knee)));
-            float3 colour = sqrt(saturate(rolled));
-            float3 tinted = u.colour.rgb * dot(colour, float3(0.299, 0.587, 0.114)) * 1.4;
-            float3 rgb = mix(tinted, colour, smoothstep(0.15, 0.9, u.realism));
-            // The neck, cut short, fades out rather than ending on a jagged edge.
-            float opacity = look.opacity * smoothstep(-1.3, -0.85, in.height) * (look.soft > 0.5 ? texel.a : 1.0);
-            return float4(rgb * opacity, opacity);
         }
 
         fragment float4 pointFragment(PointOut in [[stage_in]], float2 coord [[point_coord]],
@@ -234,6 +164,73 @@ enum HoloShaders {
             float2 c = (q - float2(aspectOfScreen * 0.5, 0.5)) / float2(aspectOfScreen, 1.0);
             colour *= 1.0 - 0.55 * dot(c, c);
             return colour;
+        }
+
+        // 3. A portrait (§ 8.1): the expression, warped by the pose's flow, cut out by its matte, into the light
+        // buffer as the points are; the hologram's layers come after, in the composite. Same layout as
+        // `PortraitUniforms` in HoloRenderer.
+        struct PortraitUniforms {
+            float4 fit;          // the screen's 0...1 to the portrait's: scale (xy), offset (zw)
+            float4 patch;        // where the expressions lie, in the portrait's 0...1
+            float4 eyes;         // the eyes' band: x0, y0, x1, y1
+            float4 mouth;        // the four expressions' weights
+            float4 poseWeights;  // the four poses' weights
+            float4 poseLayers;   // and their layers in the flows
+            float4 colour;       // the hologram's colour
+            float4 roll;         // cos, sin of the tilt; its pivot (zw)
+            float lid;           // 0 open, 0.5 half shut, 1 shut
+            float realism;       // 0 the hologram's light, 1 the photograph
+            float opacity;       // a change of face fades it
+            float glow;
+            float aspect;        // the portrait's width over its height
+            float pad0;
+            float pad1;
+            float pad2;
+        };
+
+        static float softBand(float v, float a, float b, float f) { return saturate((v - a) / f) * saturate((b - v) / f); }
+
+        fragment float4 portraitFragment(FullOut in [[stage_in]], constant PortraitUniforms& p [[buffer(0)]],
+                                         texture2d<float> base [[texture(0)]],
+                                         texture2d<float> m0 [[texture(1)]], texture2d<float> m1 [[texture(2)]],
+                                         texture2d<float> m2 [[texture(3)]], texture2d<float> m3 [[texture(4)]],
+                                         texture2d<float> halfShut [[texture(5)]], texture2d<float> shut [[texture(6)]],
+                                         texture2d<float> matte [[texture(7)]],
+                                         texture2d_array<float> flows [[texture(8)]]) {
+            constexpr sampler s(filter::linear, address::clamp_to_edge);
+            float2 uv = in.uv * p.fit.xy + p.fit.zw;
+            // The tilt, about the neck, in square units: the picture turns counter-clockwise on the screen.
+            float2 d = (uv - p.roll.zw) * float2(p.aspect, 1.0);
+            d = float2(p.roll.x * d.x - p.roll.y * d.y, p.roll.y * d.x + p.roll.x * d.y);
+            uv = p.roll.zw + d / float2(p.aspect, 1.0);
+            if (any(uv < 0.0) || any(uv > 1.0)) { return float4(0.0); }
+            float2 flow = float2(0.0);
+            for (int k = 0; k < 4; k++) {
+                if (p.poseWeights[k] > 0.0) { flow += p.poseWeights[k] * flows.sample(s, uv, uint(p.poseLayers[k] + 0.5)).xy; }
+            }
+            float2 at = uv + flow;
+            float3 colour;
+            if (all(at >= p.patch.xy) && all(at <= p.patch.xy + p.patch.zw)) {
+                float2 local = (at - p.patch.xy) / p.patch.zw;
+                colour = m0.sample(s, local).rgb * p.mouth.x + m1.sample(s, local).rgb * p.mouth.y
+                       + m2.sample(s, local).rgb * p.mouth.z + m3.sample(s, local).rgb * p.mouth.w;
+                if (p.lid > 0.0) {
+                    float band = softBand(at.y, p.eyes.y, p.eyes.w, 0.03) * softBand(at.x, p.eyes.x, p.eyes.z, 0.04);
+                    float3 halfway = halfShut.sample(s, local).rgb;
+                    float3 lids = p.lid < 0.5 ? mix(colour, halfway, p.lid * 2.0)
+                                              : mix(halfway, shut.sample(s, local).rgb, p.lid * 2.0 - 1.0);
+                    colour = mix(colour, lids, band);
+                }
+            } else {
+                colour = base.sample(s, at).rgb;
+            }
+            float alpha = matte.sample(s, at).r * p.opacity;
+            // Towards the hologram: the picture's light in the hologram's colour, a little see-through.
+            float lum = dot(colour, float3(0.299, 0.587, 0.114));
+            float3 holo = p.colour.rgb * (0.12 + 1.2 * lum) * (0.8 + 0.3 * p.glow);
+            float3 rgb = mix(holo, colour, p.realism);
+            alpha *= mix(0.85, 1.0, p.realism);
+            return float4(rgb * alpha, alpha);
         }
 
         fragment float4 compositeFragment(FullOut in [[stage_in]], texture2d<float> scene [[texture(0)]],

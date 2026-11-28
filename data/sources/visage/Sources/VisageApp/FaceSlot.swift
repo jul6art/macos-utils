@@ -103,8 +103,9 @@ final class FaceSlot: Identifiable {
         self.id = id
         connection = Connection(delayMilliseconds: delayMilliseconds)
         source = settings[Key.source] as? String
-        faceID = settings[Key.face] as? String ?? FaceLibrary.faces.first?.id ?? FaceLibrary.points
-        realism = settings[Key.realism] as? Double ?? 0
+        faceID = FaceLibrary.known(settings[Key.face] as? String)
+        // A portrait at first launch: real, the hologram's colour only touching it.
+        realism = settings[Key.realism] as? Double ?? 0.8
         faceScale = min(max(settings[Key.faceScale] as? Double ?? 1, 0.5), 2)
         holoColour = HoloColour(rawValue: settings[Key.holoColour] as? String ?? "") ?? .braise
         halo = settings[Key.halo] as? Double ?? 1

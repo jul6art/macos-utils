@@ -25,7 +25,7 @@ mkdir -p "${OUT}";
 # English, and the settings of a first launch. Given on the command line, they win over the saved ones
 # for this run only: nothing is written to the preferences.
 visage() {
-	"${APP}" "$@" -AppleLanguages '(en)' -AppleLocale en_US -face lea -realism 0 -faceScale 1 \
+	"${APP}" "$@" -AppleLanguages '(en)' -AppleLocale en_US -face nova -realism 0.8 -faceScale 1 \
 		-windowMode floating -holoColour braise -halo 1 -scanlines 1 -projector YES -glitches YES \
 		-camera NO -microphone NO -siri NO -faces '()';
 }
@@ -48,7 +48,7 @@ echo "==> A face speaking";
 say -v "${VOICE}" -o "${WORK}/voice.aiff" \
 	"Hello. I am the voice you already talk to. Now, I have a face, and it moves before I speak.";
 # The gauge slides from the hologram to the real face across the clip.
-visage --render "${WORK}/voice.aiff" "${WORK}/speaking.mov" --face lea --realism 0-100 --mute >/dev/null;
+visage --render "${WORK}/voice.aiff" "${WORK}/speaking.mov" --face nova --realism 0-100 --mute >/dev/null;
 mkdir "${WORK}/frames";
 ffmpeg -loglevel error -i "${WORK}/speaking.mov" -vf "fps=15,scale=360:-1:flags=lanczos" \
 	"${WORK}/frames/%04d.png";
