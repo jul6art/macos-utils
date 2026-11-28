@@ -83,6 +83,18 @@ public final class FaceAnimator: @unchecked Sendable {
     /// the gaze rests on the camera.
     public var lookAt: SIMD2<Float>?
 
+    /// Whether the person smiles, as the camera sees it (`SmileReader`): after a beat, the face smiles back, as
+    /// long as they do and a little longer.
+    public var viewerSmiles = false
+    private var smileSeen: Double?
+    private var lastViewerSmile: Double = -10
+    private var greetingStart: Double = -10
+
+    /// The person waved (`WaveReader`): a broad smile, the brows raised, a nod.
+    public func greet() {
+        greetingStart = time
+    }
+
     /// `heard`: whether the person's voice is heard, with the microphone option (nil without): listening,
     /// the head nods at their pauses rather than now and then.
     public func update(dt: Double, voice: VoiceFrame?, moment: ConversationMoment, heard: Bool? = nil) -> FacePose {
@@ -106,6 +118,8 @@ public final class FaceAnimator: @unchecked Sendable {
         momentTargets(moment, heard: heard, targets: &targets)
         // 4. A rare micro-expression, never while speaking.
         microExpression(moment: moment, targets: &targets)
+        // 5. The person's smile or wave, answered.
+        answer(moment: moment, targets: &targets)
 
         for (index, var follower) in followers {
             follower.update(towards: targets[index] ?? 0, dt: dtf)
@@ -270,6 +284,38 @@ public final class FaceAnimator: @unchecked Sendable {
         ]
         let shapes = choices[min(Int(random.next() * Double(choices.count)), choices.count - 1)]
         expression = (shapes, time, 1.2 + random.next() * 0.8, Float(0.2 + random.next() * 0.15))
+    }
+
+    // MARK: - The person's signs
+
+    /// How broad the answering smile is: the resting smile is 0.4.
+    static let answeringSmile: Float = 0.85
+
+    private func answer(moment: ConversationMoment, targets: inout [Int: Float]) {
+        if viewerSmiles {
+            if smileSeen == nil { smileSeen = time }
+            lastViewerSmile = time
+        } else if time - lastViewerSmile > 0.8 {
+            smileSeen = nil
+        }
+        var smile: Float = 0
+        if let since = smileSeen, time - since > 0.35 { smile = Self.answeringSmile }
+        let greeting = time - greetingStart
+        if greeting >= 0, greeting < 1.8 {
+            let envelope = Float(sin(Double.pi * greeting / 1.8))
+            smile = max(smile, Self.answeringSmile)
+            targets[FaceShape.browInnerUp.rawValue] = max(targets[FaceShape.browInnerUp.rawValue] ?? 0, 0.5 * envelope)
+            for shape in [FaceShape.browOuterUpLeft, .browOuterUpRight] {
+                targets[shape.rawValue] = max(targets[shape.rawValue] ?? 0, 0.4 * envelope)
+            }
+            if greeting < 0.1 { nodUntil = time + 0.25 }
+        }
+        // Speaking, its mouth is busy: the smile only shows through.
+        if moment == .speaking { smile *= 0.5 }
+        guard smile > 0 else { return }
+        for shape in [FaceShape.mouthSmileLeft, .mouthSmileRight] {
+            targets[shape.rawValue] = max(targets[shape.rawValue] ?? 0, smile)
+        }
     }
 
     // MARK: - Eyes and head

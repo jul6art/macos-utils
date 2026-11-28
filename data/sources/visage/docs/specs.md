@@ -295,6 +295,12 @@ the **gaze** (the eyes' rotation).
 6. **Four states**: *speaking* (this § 7.1), *listening*, *thinking* and *waiting*, detailed in § 7.2.
 7. **Gaze**: towards the camera by default. As an option, Vision finds your face in the camera's image, and
    the gaze, then the head, follow you. Nothing is recorded.
+   - **Your smile and your wave** (camera option): Vision reads your lips and your hands ten times a second.
+     A smile (the mouth wider than at your own rest, learnt over a few seconds, its corners lifted) is
+     answered after a beat with a smile, held as long as yours and a little longer. A wave (an open hand
+     raised to your face, three readings out of five) is answered with a broad smile, the brows raised and a
+     nod; the next one counts four seconds later. Speaking, the face smiles only through its words
+     (`SmileReader`, `WaveReader`, `FaceAnimator.answer`).
 8. **Never mechanical**: coherent noise (simplex), drawn at random at every launch. Two blinks never fall at
    the same interval.
 9. **Sync to the display**: each frame is computed for the sample that will be **heard** at the moment the

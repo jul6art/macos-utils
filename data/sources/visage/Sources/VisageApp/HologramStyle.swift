@@ -105,7 +105,7 @@ struct CameraSettings: View {
             Toggle("Follow me with the camera", isOn: Binding(get: { model.camera }, set: { model.camera = $0 }))
                 .toggleStyle(.switch)
             Text(
-                "Its gaze rests on you and follows you, and its head turns a little as you move, as a real head behind the glass would. Images are read on your Mac, never recorded; the camera light stays on meanwhile."
+                "Its gaze rests on you and follows you, and its head turns a little as you move, as a real head behind the glass would. Smile, and it smiles back; wave, and it greets you. Images are read on your Mac, never recorded; the camera light stays on meanwhile."
             )
             .font(.caption).foregroundStyle(Palette.cendreClaire)
             .fixedSize(horizontal: false, vertical: true)
