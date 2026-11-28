@@ -83,5 +83,9 @@
   "o7r2",
   "half",
   "blink"
+ ],
+ "expressionFlowSize": [
+  96,
+  80
  ]
 }

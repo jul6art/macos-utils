@@ -389,6 +389,9 @@ tools/portraits/
                        and the whole portrait turned over a grid of poses (yaw −15° to 15° by 5°, pitch −6°
                        to 6° by 3°)
   package.py           the expressions enlarged again and pasted back, the matte, the flows, the index
+  hologram.py          the hologram's lines (the photograph's edges where the landmarks put the eyes, brows,
+                       nose and lips; the face's contour; the silhouette; the hair's main strands), and the
+                       expressions' flows that move them (§ 8.3)
   make.sh              all of it, into Resources/Faces/<id>
 Resources/Faces/       the portraits, committed (faces.json lists them: id, name, gender)
 ```
@@ -398,13 +401,18 @@ made): LivePortrait's code and human weights (MIT; its InsightFace detector is f
 a free tool run at home is), Real-ESRGAN's x4plus weights (BSD-3), and a Python 3.12 environment for them.
 `make.sh`'s header lists what to fetch and from where.
 
-**What a portrait holds** (`Resources/Faces/<id>/`, 4 to 5 MB):
+**What a portrait holds** (`Resources/Faces/<id>/`, 5 to 6 MB):
 - `base.jpg`, the enlarged portrait (1212 × 1008), frontal, mouth closed;
 - 26 expressions (`o<open>r<round>.jpg`, `half.jpg`, `blink.jpg`), the same frame with the face re-drawn;
 - `matte.png`, the person;
 - `flows.bin`: for each of the 35 poses, where each point of the turned portrait lies on the frontal one
   (64 × 53, half floats), measured by optical flow between the model's turned and frontal portraits;
-- `portrait.json`: the grids, the eyes' band, the head's box (hair to chin), the flows' size.
+- `features.png`, the hologram's lines: for each point of the portrait, the way to the nearest line and that
+  line's strength (half the portrait's size);
+- `expressions.bin`: for each expression, where each of its points lies on the face at rest (96 × 80, half
+  floats), measured within the face only (each expression was enlarged on its own, and the hair's grain
+  differs from one to the next);
+- `portrait.json`: the grids, the eyes' band, the head's box (hair to chin), the flows' sizes.
 
 **How a frame is drawn** (`PortraitHead`, § 8.2): the mouth's state (`jawOpen` for the opening,
 `mouthFunnel` for the roundness) picks the four expressions around it and their weights; the lids
@@ -479,10 +487,13 @@ is 60 frames a second (120 on a ProMotion display) while it speaks, 30 at rest.
 A "Realism" slider in the settings, under the grid of faces: from 0 %, the hologram, to 100 %, the
 photograph. 80 % at first launch.
 
-- **The hologram**: points of light, as the heads were. One per cell of a fine grid laid on the frontal
-  portrait (125 per height, about 8 pixels apart), at a random place in it: scattered, never a printer's
-  screen. They move with the face, its mouth and its lids. Each takes the picture's light at its centre:
-  bigger and brighter where the face is lit, dim in the hair; the silhouette glows, as the heads' rims did.
+- **The hologram**: a few points of light, well chosen, as the heads' were. The first portraits' points, one
+  per cell of a fine grid, filled the face: too many (2026-11-28). Most points now follow the face's lines
+  (`features.png`): on a fine grid (190 per height of the portrait, about 5 pixels apart), a cell that a line
+  crosses lays its point on that line, so that each line shows dotted, evenly. A few more, one cell in five
+  of a coarser grid (90 per height), are scattered over the face, brighter where it is lit. The lines are
+  drawn once from the face at rest and move with the mouth and the lids by the expressions' flows; inside an
+  open mouth, where the face at rest would be stretched, no point shows.
 - **The blend**: the points fade as the photograph rises, in the hologram's colour first, then in its own; the
   halo, the scanlines, the flicker, the band and the plinth fade likewise.
 - **The point head** has no photograph: it ignores the gauge.

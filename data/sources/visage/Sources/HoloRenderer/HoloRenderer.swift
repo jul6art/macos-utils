@@ -271,6 +271,8 @@ public final class HoloRenderer: @unchecked Sendable {
         var mouth: SIMD4<Float>
         var poseWeights: SIMD4<Float>
         var poseLayers: SIMD4<Float>
+        var mouthLayers: SIMD4<Float>
+        var lidLayers: SIMD4<Float>
         var colour: SIMD4<Float>
         var roll: SIMD4<Float>
         var lid: Float
@@ -280,7 +282,7 @@ public final class HoloRenderer: @unchecked Sendable {
         var aspect: Float
         var density: Float
         var time: Float
-        var pad: Float = 0
+        var lines: Float
     }
 
     /// A portrait into the light buffer (spec, § 8.1): its expression and pose for `pose`, turned towards the
@@ -311,10 +313,11 @@ public final class HoloRenderer: @unchecked Sendable {
             patch: patch,
             eyes: SIMD4(index.eyes[0], index.eyes[1], index.eyes[2], index.eyes[3]),
             mouth: vector(frame.mouth) { $0.weight }, poseWeights: vector(frame.poses) { $0.weight },
-            poseLayers: vector(frame.poses) { Float($0.index) }, colour: uniforms.colour,
+            poseLayers: vector(frame.poses) { Float($0.index) }, mouthLayers: vector(frame.mouth) { Float($0.index) },
+            lidLayers: SIMD4(lowHalf: portrait.lidLayers, highHalf: .zero), colour: uniforms.colour,
             roll: SIMD4(cos(frame.roll), sin(frame.roll), 0.5, 0.8), lid: frame.lid, realism: settings.realism,
             opacity: opacity, glow: uniforms.glow, aspect: size.x / size.y, density: Self.portraitDensity,
-            time: uniforms.time)
+            time: uniforms.time, lines: Self.portraitLines)
         encoder.setRenderPipelineState(portraitPipeline)
         encoder.setFragmentBytes(&portraitUniforms, length: MemoryLayout<PortraitUniforms>.stride, index: 0)
         encoder.setFragmentTexture(portrait.base, index: 0)
@@ -325,12 +328,15 @@ public final class HoloRenderer: @unchecked Sendable {
         encoder.setFragmentTexture(portrait.shut ?? portrait.base, index: 6)
         encoder.setFragmentTexture(portrait.matte, index: 7)
         encoder.setFragmentTexture(portrait.flows, index: 8)
+        encoder.setFragmentTexture(portrait.features, index: 9)
+        encoder.setFragmentTexture(portrait.moves, index: 10)
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
     }
 
-    /// A portrait's points towards the hologram, per height of the portrait: about eight pixels apart on a
-    /// 1,008-pixel portrait.
-    static let portraitDensity: Float = 125
+    /// The hologram's points (spec, § 8.3), per height of the portrait: on its lines, about 5 pixels apart on a
+    /// 1,008-pixel portrait; scattered, about 11, before most of them are left out.
+    static let portraitLines: Float = 190
+    static let portraitDensity: Float = 90
 
     /// The frame's 0...1 to the portrait's (scale, offset): the head, hair included, at most 62 % of the frame's
     /// height and 80 % of its width, its top 12 % below the frame's, centred across. The portrait's own edges fade

@@ -22,7 +22,7 @@ struct PortraitTests {
     private let index = PortraitHead.Index(
         size: [100, 80], patch: [0, 0, 100, 80], open: [0, 1], round: [0, 1], yaw: [-10, 0, 10], pitch: [-5, 0, 5],
         flowSize: [8, 6], eyes: [0.2, 0.3, 0.8, 0.5], head: [0.25, 0.05, 0.75, 0.8],
-        expressions: ["o0r0", "o0r1", "o1r0", "o1r1", "half", "blink"])
+        expressions: ["o0r0", "o0r1", "o1r0", "o1r1", "half", "blink"], expressionFlowSize: [8, 6])
 
     private func pose(_ shapes: [(FaceShape, Float)] = [], head: SIMD3<Float> = .zero) -> FacePose {
         var pose = FacePose()
@@ -35,7 +35,7 @@ struct PortraitTests {
         picks.filter { index.expressions[$0.index] == name }.map(\.weight).reduce(0, +)
     }
 
-    @Test("the shipped portraits load, light, each with its expressions, its matte and its flows")
+    @Test("the shipped portraits load, light, each with its expressions, its matte, its flows and its hologram's lines")
     func shipped() throws {
         let device = try #require(MTLCreateSystemDefaultDevice())
         #expect(Self.ids.count >= 2)
@@ -47,6 +47,11 @@ struct PortraitTests {
             #expect(head.expressions.count == index.expressions.count)
             #expect(head.flows.arrayLength == index.yaw.count * index.pitch.count)
             #expect(index.yaw.contains(0) && index.pitch.contains(0))
+            #expect(head.moves.arrayLength == index.expressions.count, "\(id)")
+            #expect(head.features.width == index.size[0] / 2 && head.features.height == index.size[1] / 2, "\(id)")
+            #expect(
+                index.expressions[Int(head.lidLayers.x)] == "half"
+                    && index.expressions[Int(head.lidLayers.y)] == "blink")
             let files = try FileManager.default.contentsOfDirectory(
                 at: directory, includingPropertiesForKeys: [.fileSizeKey])
             let bytes = try files.reduce(0) { $0 + (try $1.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) }
