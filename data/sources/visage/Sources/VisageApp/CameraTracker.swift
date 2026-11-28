@@ -2,6 +2,9 @@ import AVFoundation
 import FaceAnimation
 import QuartzCore
 import Vision
+import os
+
+private let log = Logger(subsystem: "com.devinthehood.visage", category: "camera")
 
 /// The camera option (spec, § 7.1, point 7; § 8.2, point 7): where the person in front of the screen is,
 /// whether they smile, whether they wave, found by Vision ten times a second. Nothing is recorded: each
@@ -88,7 +91,10 @@ final class CameraTracker: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
                 latest = latest.map { $0 + (found - $0) * 0.5 } ?? found
                 lastSeen = now
                 if let mouth { _ = smile.read(width: mouth.width, lift: mouth.lift) }
-                if wave.read(raised: raised, time: now) { waved = now }
+                if wave.read(raised: raised, time: now) {
+                    waved = now
+                    log.notice("A wave seen")
+                }
             } else if now - lastSeen > 1.5 {
                 latest = nil
             }
@@ -104,16 +110,18 @@ final class CameraTracker: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         return (Float(right.x - left.x), Float((left.y + right.y) / 2 - middle))
     }
 
-    /// An open hand raised to the face: its wrist above the chin, four fingertips or more seen, above the wrist.
+    /// An open hand raised: its wrist at the shoulder's height or above, three of its four fingers seen
+    /// pointing up. A hand waving blurs, and few raise it as high as their face: the wrist above the chin and
+    /// four fingertips sure of themselves missed most waves (2026-11-28).
     static func isRaised(_ hand: VNHumanHandPoseObservation, by face: CGRect) -> Bool {
-        guard let points = try? hand.recognizedPoints(.all), let wrist = points[.wrist], wrist.confidence > 0.3
+        guard let points = try? hand.recognizedPoints(.all), let wrist = points[.wrist], wrist.confidence > 0.2
         else { return false }
-        let tips: [VNHumanHandPoseObservation.JointName] = [.thumbTip, .indexTip, .middleTip, .ringTip, .littleTip]
+        let tips: [VNHumanHandPoseObservation.JointName] = [.indexTip, .middleTip, .ringTip, .littleTip]
         let up = tips.filter { tip in
-            guard let point = points[tip], point.confidence > 0.3 else { return false }
-            return point.location.y > wrist.location.y
+            guard let point = points[tip], point.confidence > 0.2 else { return false }
+            return point.location.y > wrist.location.y + 0.2 * face.height
         }
-        return wrist.location.y > face.minY && up.count >= 4
+        return wrist.location.y > face.minY - 0.6 * face.height && up.count >= 3
     }
 
     /// A face's box in the camera's image (Vision's: from 0 to 1, origin at the bottom left, never mirrored)

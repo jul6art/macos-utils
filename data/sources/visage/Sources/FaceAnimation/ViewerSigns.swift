@@ -34,18 +34,18 @@ public struct SmileReader: Sendable {
     }
 }
 
-/// A sign of the hand, as the camera sees it: an open hand raised to the face, held a moment. Once seen, the
-/// next one counts only a few seconds later.
+/// A sign of the hand, as the camera sees it: an open hand raised, held a moment, half the readings of the
+/// last six enough (a hand waving blurs). Once seen, the next one counts only a few seconds later.
 public struct WaveReader: Sendable {
     private var recent: [Bool] = []
     private var quietUntil: Double = -1
 
     public init() {}
 
-    /// `raised`: an open hand at the face's height in this reading. True once, when the sign is made.
+    /// `raised`: an open hand raised in this reading. True once, when the sign is made.
     public mutating func read(raised: Bool, time: Double) -> Bool {
         recent.append(raised)
-        if recent.count > 5 { recent.removeFirst() }
+        if recent.count > 6 { recent.removeFirst() }
         guard time >= quietUntil, recent.filter({ $0 }).count >= 3 else { return false }
         quietUntil = time + 4
         recent.removeAll()
