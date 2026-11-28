@@ -295,7 +295,9 @@ enum HoloShaders {
                                          texture2d<float> smiling [[texture(12)]],
                                          texture2d<float> cavity [[texture(13)]],
                                          texture2d<float> upper [[texture(14)]],
-                                         texture2d<float> lower [[texture(15)]]) {
+                                         texture2d<float> lower [[texture(15)]],
+                                         texture2d_array<float> surface [[texture(16)]],
+                                         texture2d<float> skin [[texture(17)]]) {
             constexpr sampler s(filter::linear, address::clamp_to_edge);
             const float3 luma = float3(0.299, 0.587, 0.114);
             float2 uv = in.uv * p.fit.xy + p.fit.zw;
@@ -324,54 +326,67 @@ enum HoloShaders {
             float person = matte.sample(s, at).r;
             float points = 1.0 - p.realism;
             if (points > 0.0) {
-                // Lit as the 3D heads' points were, by the portrait's relief (relief.png): scattered on a grid, more
-                // of them, bigger and brighter where the surface turns away (the contours, the nose's sides, the
-                // eyes' hollows, the lips, the hair's strands), few and dim where it faces the viewer. The eyes, the
-                // brows and the lips, which a relief hardly shows, are dotted along their lines (features.png).
-                // Inside an open mouth, no point shows.
+                // The points lie on the face as the 3D heads' lay on their mesh (§ 8.3): on a grid laid over the
+                // relief (surface.bin), evenly spread along the surface, so that its rows draw closer where it turns
+                // away (the contours, the nose's sides, the eyes' hollows, the lips). Lit as the heads' were: dim and
+                // fewer where the face looks at the viewer, brighter and bigger as it turns away. The face's skin keeps
+                // most of them, the hair and the clothes fewer, dimmer. The eyes, the brows and the lips, which a
+                // relief hardly shows, are dotted along their lines (features.png). Inside an open mouth, none.
                 float open = 1.0 - look.inside;
                 float2 grid = float2(p.aspect, 1.0);
-                float2 q = rest * grid * p.density;
-                float pixel = max(length(fwidth(q)), 1e-4);
-                float2 cell = floor(q);
-                float best = 1e9;
-                float2 nearest = q;
-                float2 nearestCell = cell;
-                for (int j = -1; j <= 1; j++) {
-                    for (int i = -1; i <= 1; i++) {
-                        float2 c = cell + float2(i, j);
-                        float2 v = q - (c + 0.15 + 0.7 * float2(hash2(c), hash2(c + 17.31)));
-                        if (dot(v, v) < best) { best = dot(v, v); nearest = c + 0.15 + 0.7 * float2(hash2(c), hash2(c + 17.31)); nearestCell = c; }
+                float2 q = surface.sample(s, rest, 0).rg * p.density;
+                float2 qx = dfdx(q), qy = dfdy(q);
+                float det = qx.x * qy.y - qx.y * qy.x;
+                // Pixels per cell where the face looks at the viewer: the points' size follows the window's.
+                float cell = 1.0 / max(p.density * length(float2(dfdx(at.y), dfdy(at.y))), 1e-4);
+                float rim = 1.0 - relief.sample(s, rest).b;
+                float turned = saturate(rim * 2.0);
+                float face = skin.sample(s, rest).r;
+                float light = 0.0;
+                if (abs(det) > 1e-9) {
+                    float2 cell0 = floor(q);
+                    float best = 1e9;
+                    float2 nearestCell = cell0;
+                    for (int j = -1; j <= 1; j++) {
+                        for (int i = -1; i <= 1; i++) {
+                            float2 c = cell0 + float2(i, j);
+                            float2 d = q - (c + 0.5 + 0.3 * (float2(hash2(c), hash2(c + 17.31)) - 0.5));
+                            // From the grid's units to the screen's pixels: the grid's own Jacobian, inverted.
+                            float2 px = float2(qy.y * d.x - qy.x * d.y, qx.x * d.y - qx.y * d.x) / det;
+                            if (dot(px, px) < best) { best = dot(px, px); nearestCell = c; }
+                        }
+                    }
+                    bool kept = hash2(nearestCell + 9.1) < 0.55 + 0.45 * smoothstep(0.0, 0.4, rim)
+                             && hash2(nearestCell + 5.3) < 0.3 + 0.7 * face;
+                    if (kept) {
+                        float twinkle = hash2(nearestCell + 3.7);
+                        float radius = max(cell * 0.13, 0.8) * (0.65 + 1.1 * turned * turned);
+                        light = (1.0 - smoothstep(radius - 0.6, radius + 0.6, sqrt(best)))
+                              * (0.09 + 0.5 * smoothstep(0.05, 0.4, rim)) * (0.35 + 0.65 * face)
+                              * (0.7 + 0.6 * twinkle + 0.1 * sin(p.time * 2.3 + twinkle * 6.28));
                     }
                 }
-                float rim = 1.0 - relief.sample(s, nearest / (grid * p.density)).b;
-                float light = 0.0;
-                if (hash2(nearestCell + 9.1) < 0.1 + 0.75 * smoothstep(0.08, 0.45, rim)) {
-                    float twinkle = hash2(nearestCell + 3.7);
-                    float turned = saturate(rim * 2.0);
-                    float radius = 0.11 * (0.75 + 1.1 * turned * turned);
-                    light = (1.0 - smoothstep(radius - pixel, radius + pixel, sqrt(best))) * (0.2 + 1.0 * smoothstep(0.05, 0.5, rim))
-                          * (0.8 + 0.4 * twinkle + 0.1 * sin(p.time * 2.3 + twinkle * 6.28));
-                }
                 float2 l = rest * grid * p.lines;
-                float fine = pixel * p.lines / p.density;
-                cell = floor(l);
-                best = 1e9;
+                float fine = max(length(fwidth(l)), 1e-4);
+                float2 lineCell = floor(l);
+                float best = 1e9;
                 float seed = 0.0;
                 for (int j = -1; j <= 1; j++) {
                     for (int i = -1; i <= 1; i++) {
-                        float2 c = cell + float2(i, j);
+                        float2 c = lineCell + float2(i, j);
                         float3 f = features.sample(s, (c + 0.5) / (grid * p.lines)).rgb;
-                        if (f.b < 0.85 || hash2(c + 9.1) > f.b) { continue; }
+                        if (f.b < 0.85 || hash2(c + 9.1) > f.b - 0.1) { continue; }
                         float2 o = (f.rg * 2.0 - 1.0) * 0.02 * grid * p.lines;
                         if (dot(o, o) > 0.25) { continue; }
                         float2 v = l - (c + 0.5 + o);
                         if (dot(v, v) < best) { best = dot(v, v); seed = hash2(c + 3.7); }
                     }
                 }
-                light = max(light, (1.0 - smoothstep(0.24 - fine, 0.24 + fine, sqrt(best))) * 0.8
-                                   * (0.8 + 0.4 * seed + 0.1 * sin(p.time * 2.3 + seed * 6.28)));
-                light *= (0.75 + 0.5 * lit) * open * smoothstep(0.1, 0.5, person) * (0.8 + 0.4 * p.glow) * points;
+                // At least a pixel and a half wide, whatever the window.
+                float dotRadius = max(0.2, 0.75 / max(cell * p.density / p.lines, 1e-4));
+                light = max(light, (1.0 - smoothstep(dotRadius - fine, dotRadius + fine, sqrt(best))) * 0.75
+                                   * (0.7 + 0.6 * seed + 0.1 * sin(p.time * 2.3 + seed * 6.28)));
+                light *= (0.6 + 0.8 * lit) * open * smoothstep(0.1, 0.5, person) * (0.8 + 0.4 * p.glow) * points;
                 rgb = p.colour.rgb * light;
                 alpha = saturate(light);
             }

@@ -42,11 +42,13 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
         public let jaw: [Float]
         /// The jaw of the expression the inside comes from, the widest open.
         public let insideJaw: Float
+        /// The size of the points' surface (surface.bin), width then height.
+        public let surfaceSize: [Int]
 
         public init(
             size: [Int], patch: [Int], open: [Float], round: [Float], yaw: [Float], pitch: [Float], flowSize: [Int],
             eyes: [Float], head: [Float], expressions: [String], expressionFlowSize: [Int],
-            expressionFlowBox: [Float], mouthBox: [Float], jaw: [Float], insideJaw: Float
+            expressionFlowBox: [Float], mouthBox: [Float], jaw: [Float], insideJaw: Float, surfaceSize: [Int]
         ) {
             self.size = size
             self.patch = patch
@@ -63,6 +65,7 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
             self.mouthBox = mouthBox
             self.jaw = jaw
             self.insideJaw = insideJaw
+            self.surfaceSize = surfaceSize
         }
     }
 
@@ -109,6 +112,10 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
     let cavity: MTLTexture
     let upper: MTLTexture
     let lower: MTLTexture
+    /// The hologram's points' grid (spec, § 8.3), laid over the relief as the 3D heads' mesh was: each point's
+    /// way along the surface, in portrait heights (one layer); and how much of the face's skin each point is.
+    let surface: MTLTexture
+    let skin: MTLTexture
 
     public var pointCount: Int { 0 }
     public var normals: [SIMD4<Float>] { [] }
@@ -142,6 +149,7 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
         cavity = try image("cavity.png")
         upper = try image("upper.png")
         lower = try image("lower.jpg")
+        skin = try image("skin.png")
 
         flows = try Self.flows(
             directory.appending(path: "flows.bin"), size: index.flowSize, layers: index.yaw.count * index.pitch.count,
@@ -149,6 +157,8 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
         moves = try Self.flows(
             directory.appending(path: "expressions.bin"), size: index.expressionFlowSize,
             layers: index.expressions.count, device: device)
+        surface = try Self.flows(
+            directory.appending(path: "surface.bin"), size: index.surfaceSize, layers: 1, device: device)
     }
 
     /// A file of float16 flows, layer after layer, as a 2D array texture of `rg16Float`.

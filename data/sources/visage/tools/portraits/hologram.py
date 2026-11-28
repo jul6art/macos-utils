@@ -11,7 +11,12 @@
                    portrait.json's expressionFlowBox (x0, y0, x1, y1), at expressionFlowSize.
   relief.png       half the portrait's size: the surface's normal, from Depth Anything V2 Small's depth (in the
                    depth dir: its code in code/, its weights): R across, G up, 0.5 + 0.5 × the normal's; B its part
-                   towards the viewer."""
+                   towards the viewer.
+  surface.bin      float16 [h][w][2], a quarter of the portrait's size (portrait.json's surfaceSize): each point's
+                   way along that surface from the face's middle, across and down, in portrait heights; the points'
+                   grid lies on it.
+  skin.png         half the portrait's size: how much each point is the face's skin, against the hair and the
+                   clothes."""
 import json, sys, cv2, numpy as np
 from scipy import ndimage
 from skimage.morphology import skeletonize
@@ -128,6 +133,31 @@ gx = cv2.Sobel(z, cv2.CV_32F, 1, 0, ksize=3) / 8; gy = cv2.Sobel(z, cv2.CV_32F, 
 normal = np.dstack([-gx, -gy, np.ones_like(z)]); normal /= np.linalg.norm(normal, axis=2, keepdims=True)
 bgr = np.dstack([normal[..., 2], -normal[..., 1] * 0.5 + 0.5, normal[..., 0] * 0.5 + 0.5])   # R x, G up, B toward
 cv2.imwrite(f"{OUT}/relief.png", cv2.resize((bgr * 255 + 0.5).astype(np.uint8), (W // 2, H // 2), interpolation=cv2.INTER_AREA),
+            [cv2.IMWRITE_PNG_COMPRESSION, 9])
+# The surface (spec, § 8.3): the 3D heads' points were their mesh's vertices, evenly spread over the head, so that
+# its rows drew closer on the screen where the surface turned away. The same grid, laid over the relief: each
+# point's way along the surface from the face's middle, across and down, in portrait heights. Where the depth
+# drops (the silhouette, the hair's edge), at most twice closer.
+across = np.sqrt(1 + np.minimum(gx * gx, 3)); down = np.sqrt(1 + np.minimum(gy * gy, 3))
+middle = int(contour[:, 0].mean()), int(np.vstack([P("leftEye"), P("rightEye")])[:, 1].mean())
+u = np.cumsum(across, axis=1); u -= u[:, middle[0]:middle[0] + 1]
+v = np.cumsum(down, axis=0); v -= v[middle[1]:middle[1] + 1, :]
+# The mesh's rows followed the head: below the eyes they rise towards the ears as the jaw does, above them they
+# arch a little as the brows do.
+reach = u / H; depth = v / H
+bend = 3.0 * np.clip(depth / 0.4, 0, 1) - 0.8 * np.clip(-depth / 0.3, 0, 1)
+v = v + bend * reach * reach * H
+sw, sh = W // 4, H // 4
+surface = cv2.resize(np.dstack([u, v]).astype(np.float32) / H, (sw, sh), interpolation=cv2.INTER_AREA)
+surface.astype("<f2").tofile(f"{OUT}/surface.bin")
+index["surfaceSize"] = [sw, sh]
+# The skin (spec, § 8.3), half size: the face, its forehead up to the hair, against the hair and the clothes, which
+# the 3D heads drew with fewer points, dimmer.
+face_zone = zone(np.vstack([contour, P("leftBrow"), P("rightBrow")]), 0).astype(np.uint8)
+up = int(0.3 * unit)
+face_zone = cv2.dilate(face_zone, np.ones((up, 1), np.uint8), anchor=(0, 0))
+skin = cv2.GaussianBlur(face_zone.astype(np.float32), (0, 0), 0.03 * unit) * matte
+cv2.imwrite(f"{OUT}/skin.png", cv2.resize((skin * 255 + 0.5).astype(np.uint8), (W // 2, H // 2), interpolation=cv2.INTER_AREA),
             [cv2.IMWRITE_PNG_COMPRESSION, 9])
 json.dump(index, open(f"{OUT}/portrait.json", "w"), indent=1)
 print("HOLOGRAM", OUT, int((lines > 0).sum()), "pixels of lines,", len(flows), "expressions' flows", (fw, fh))

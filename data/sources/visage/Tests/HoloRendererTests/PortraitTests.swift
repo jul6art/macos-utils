@@ -24,7 +24,7 @@ struct PortraitTests {
         flowSize: [8, 6], eyes: [0.2, 0.3, 0.8, 0.5], head: [0.25, 0.05, 0.75, 0.8],
         expressions: ["o0r0", "o0r1", "o1r0", "o1r1", "half", "blink", "smile"], expressionFlowSize: [8, 6],
         expressionFlowBox: [0.2, 0.2, 0.8, 0.9], mouthBox: [0.35, 0.6, 0.65, 0.8],
-        jaw: [0, 0.01, 0.04, 0.03, 0, 0, 0.002], insideJaw: 0.04)
+        jaw: [0, 0.01, 0.04, 0.03, 0, 0, 0.002], insideJaw: 0.04, surfaceSize: [25, 20])
 
     private func pose(_ shapes: [(FaceShape, Float)] = [], head: SIMD3<Float> = .zero) -> FacePose {
         var pose = FacePose()
@@ -58,6 +58,9 @@ struct PortraitTests {
             #expect(head.cavity.height == head.upper.height * index.expressions.count, "\(id)")
             #expect(head.upper.width == head.cavity.width && head.lower.width == head.upper.width, "\(id)")
             #expect(index.jaw.count == index.expressions.count && index.jaw.contains(index.insideJaw), "\(id)")
+            // The points' surface, a quarter of the portrait; the skin, half.
+            #expect(head.surface.width == index.size[0] / 4 && head.surface.height == index.size[1] / 4, "\(id)")
+            #expect(head.skin.width == head.relief.width && head.skin.height == head.relief.height, "\(id)")
             #expect(
                 index.expressions[Int(head.otherLayers.x)] == "half"
                     && index.expressions[Int(head.otherLayers.y)] == "blink"
