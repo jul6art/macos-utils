@@ -204,6 +204,9 @@ enum HoloShaders {
             d = float2(p.roll.x * d.x - p.roll.y * d.y, p.roll.y * d.x + p.roll.x * d.y);
             uv = p.roll.zw + d / float2(p.aspect, 1.0);
             if (any(uv < 0.0) || any(uv > 1.0)) { return float4(0.0); }
+            // The portrait's own edges fade out: the top of a still cut in the hair, the shoulders.
+            float frame = smoothstep(0.0, 0.05, uv.y) * smoothstep(0.0, 0.12, 1.0 - uv.y)
+                        * smoothstep(0.0, 0.04, uv.x) * smoothstep(0.0, 0.04, 1.0 - uv.x);
             float2 flow = float2(0.0);
             for (int k = 0; k < 4; k++) {
                 if (p.poseWeights[k] > 0.0) { flow += p.poseWeights[k] * flows.sample(s, uv, uint(p.poseLayers[k] + 0.5)).xy; }
@@ -224,7 +227,7 @@ enum HoloShaders {
             } else {
                 colour = base.sample(s, at).rgb;
             }
-            float alpha = matte.sample(s, at).r * p.opacity;
+            float alpha = matte.sample(s, at).r * p.opacity * frame;
             // Towards the hologram: the picture's light in the hologram's colour, a little see-through.
             float lum = dot(colour, float3(0.299, 0.587, 0.114));
             float3 holo = p.colour.rgb * (0.12 + 1.2 * lum) * (0.8 + 0.3 * p.glow);
