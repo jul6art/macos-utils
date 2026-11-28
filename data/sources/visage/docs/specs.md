@@ -402,9 +402,10 @@ a free tool run at home is), Real-ESRGAN's x4plus weights (BSD-3), Depth Anythin
 (Apache-2.0), and a Python 3.12 environment for them.
 `make.sh`'s header lists what to fetch and from where.
 
-**What a portrait holds** (`Resources/Faces/<id>/`, 5 to 6 MB):
+**What a portrait holds** (`Resources/Faces/<id>/`, about 4 MB):
 - `base.jpg`, the enlarged portrait (1212 × 1008), frontal, mouth closed;
-- 26 expressions (`o<open>r<round>.jpg`, `half.jpg`, `blink.jpg`), the same frame with the face re-drawn;
+- 26 expressions (`o<open>r<round>.jpg`, `half.jpg`, `blink.jpg`): the face re-drawn, over the moving face
+  only (its jaw's way down included, faded out around it), a third of the portrait;
 - `matte.png`, the person;
 - `flows.bin`: for each of the 35 poses, where each point of the turned portrait lies on the frontal one
   (64 × 53, half floats), measured by optical flow between the model's turned and frontal portraits;
