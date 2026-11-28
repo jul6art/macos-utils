@@ -457,13 +457,19 @@ and tongue, which go down with the jaw (the lower lip's middle, each expression'
 expressions are). Where the widest open mouth shows nothing, the mouth's own shadow. A slightly open mouth
 shows the upper teeth's edges; wide open, both rows and the tongue; never a tooth that comes and goes.
 
-**The mouth's pace.** Followed as is, the animator's mouth changed direction eight or nine times a second;
-measured with Vision on LivePortrait's clips of people speaking, a person's changes five to eight times, and
-a photograph showed every extra one. The portrait's mouth is damped as a jaw with its weight
-(`PortraitHead.damp`: critically, in about 45 ms, never beyond its target): about five a second, the peaks
-kept. The damping delays it by about 35 ms, so a portrait reads the voice that much further ahead
-(`HeadModel.voiceLead`), live and in the file mode. Eased without that lead (2026-11-28), it lagged behind
-the voice. Its openings are a person's: a median of about 7 % of the face's height, as on the clips.
+**The mouth's pace.** Followed as is, the animator's mouth twitched on a photograph. The portrait's jaw is
+damped as a jaw with its weight (`PortraitHead.damp`: critically, in about 25 ms, never beyond its target),
+and its lips shut over it on "p", "b" and "m" (`PortraitHead.lips`, the animator's `mouthClose`): lips are
+light, the jaw's damping does not hold them back. The damping delays it by about 15 ms, so a portrait reads
+the voice that much further ahead (`HeadModel.voiceLead`), live and in the file mode. Its openings are a
+person's: a median of about 7 % of the face's height, as on LivePortrait's clips of people speaking.
+
+Damped in 45 ms, without the lips, and with a jaw slower to come back up (2026-11-28), the mouth was fluid
+but no longer kept time with the voice. Measured on five French and English sentences and three of the
+clips (84 closures of the lips): it shut on 14 % of the "p", "b" and "m" where the 3D heads shut on 75 %,
+and made 2.9 wide movements a second (more than a fifth of its range) where they made 4.3, a syllable in
+three lost. Now: 89 % and 4.1, with fewer jolts than the 3D heads, the mouth about 40 ms ahead of the sound
+as theirs. The jaw comes back up in 50 ms and the lips meet in 15 (§ 7.1, point 3), for every head.
 
 **The mouth's shapes.** The model's own controls open the mouth (its lip ratio) and narrow it (its pursing),
 but never round it: the first portraits never said "o". The shapes are taken from people speaking

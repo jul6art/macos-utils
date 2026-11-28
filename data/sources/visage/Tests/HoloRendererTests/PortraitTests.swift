@@ -118,8 +118,9 @@ struct PortraitTests {
         var state = (value: SIMD2<Float>.zero, velocity: SIMD2<Float>.zero)
         let target = SIMD2<Float>(1, 0.5)
         state = PortraitHead.damp(state.value, velocity: state.velocity, towards: target, dt: 1 / 60)
-        // A first frame's way from rest: less than a plain easing over the same time would go (0.31).
-        #expect(state.value.x > 0 && state.value.x < 0.25)
+        // A first frame's way from rest: less than a plain easing over the same time would go.
+        let easing = 1 - exp(-(1 / 60) / PortraitHead.mouthSmoothing)
+        #expect(state.value.x > 0 && state.value.x < easing - 0.05)
         var highest: Float = 0
         for _ in 0..<30 {
             state = PortraitHead.damp(state.value, velocity: state.velocity, towards: target, dt: 1 / 60)
@@ -128,6 +129,16 @@ struct PortraitTests {
         #expect(highest <= 1 && state.value.x > 0.99 && abs(state.value.y - 0.5) < 0.01)
         let still = PortraitHead.damp(SIMD2(0.3, 0.2), velocity: .zero, towards: target, dt: 0)
         #expect(simd_distance(still.value, SIMD2(0.3, 0.2)) < 1e-6)
+    }
+
+    @Test("a p shuts the lips over a jaw still open, whatever its damping")
+    func lips() {
+        let shut = PortraitHead.frame(
+            index, pose: pose([(.jawOpen, 0.5), (.mouthClose, 1)]), viewer: .zero, mouth: SIMD2(0.7, 0))
+        #expect(weight(of: "o0r0", in: shut.mouth) == 1)
+        #expect(shut.jaw == 0)
+        let parting = PortraitHead.lips(SIMD2(0.6, 0.5), pose: pose([(.mouthClose, 0.5)]))
+        #expect(abs(parting.x - 0.3) < 1e-6 && parting.y == 0.5)
     }
 
     @Test("the smile: none at the resting smile, whole as the face answers one, less as the mouth opens")

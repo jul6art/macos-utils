@@ -39,13 +39,12 @@ struct FaceAnimatorTests {
         #expect(u[.mouthFunnel] > 0.4 && u[.mouthPucker] > 0.3)
     }
 
-    @Test("p shuts the lips within 60 ms")
+    @Test("p shuts the lips within 40 ms, the press follows")
     func labialClosure() {
         let animator = FaceAnimator(seed: 2)
         _ = hold(voice(.vowel, openness: 0.8), seconds: 0.3, on: animator)
-        let shut = hold(voice(.closure, bilabial: 1), seconds: 0.06, on: animator)
-        #expect(shut[.mouthClose] > 0.7)
-        #expect(shut[.mouthPressLeft] > 0.4)
+        #expect(hold(voice(.closure, bilabial: 1), seconds: 0.04, on: animator)[.mouthClose] > 0.85)
+        #expect(hold(voice(.closure, bilabial: 1), seconds: 0.02, on: animator)[.mouthPressLeft] > 0.4)
     }
 
     @Test("t closes the jaw, not the lips")
@@ -54,8 +53,8 @@ struct FaceAnimatorTests {
         let open = hold(voice(.vowel, openness: 0.8), seconds: 0.3, on: animator)
         let shut = hold(voice(.closure, bilabial: 0), seconds: 0.08, on: animator)
         #expect(shut[.mouthClose] < 0.1)
-        // The tongue closes a t: the jaw only comes halfway up in 80 ms, as a real jaw does.
-        #expect(shut[.jawOpen] < open[.jawOpen] * 0.5)
+        // The tongue closes a t: the jaw comes most of the way up in 80 ms, in time for the next syllable.
+        #expect(shut[.jawOpen] < open[.jawOpen] * 0.35)
     }
 
     @Test("f rolls the lower lip, ch pushes the lips forward")
