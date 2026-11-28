@@ -402,7 +402,8 @@ tools/portraits/
                        and tongue, as two layers; each expression's jaw
   hologram.py          the expressions' flows to the face at rest; the features' lines (the photograph's edges
                        where the landmarks put the eyes, the brows and the lips); the relief, from Depth
-                       Anything V2 Small's depth of the portrait (§ 8.3)
+                       Anything V2 Small's depth of the portrait, and the points' grid laid over it; the
+                       face's skin (§ 8.3)
   make.sh              all of it, into Resources/Faces/<id>
 Resources/Faces/       the portraits, committed (faces.json lists them: id, name, gender)
 ```
@@ -425,7 +426,8 @@ a free tool run at home is), Real-ESRGAN's x4plus weights (BSD-3), Depth Anythin
 - `expressions.bin`: for each expression, where each of its points lies on the face at rest (half floats, a
   value every 6 pixels, smoothed), over the moving face only: each expression was enlarged on its own, and
   the hair's grain differs from one to the next;
-- `relief.png`, the surface's normals (half the portrait's size);
+- `relief.png`, the surface's normals (half the portrait's size); `surface.bin`, the points' grid laid over
+  it (a quarter of the size, half floats); `skin.png`, the face against the hair and the clothes;
 - `cavity.png`, `upper.png`, `lower.jpg`, over the mouth's box: where each expression's mouth is open, one
   layer under the other; the upper teeth, and the lower teeth and the tongue, of the widest open expression;
 - `portrait.json`: the grids, the eyes' band, the head's box (hair to chin), the flows' sizes, the mouth's
@@ -522,15 +524,19 @@ is 60 frames a second (120 on a ProMotion display) while it speaks, 30 at rest.
 A "Realism" slider in the settings, under the grid of faces: from 0 %, the hologram, to 100 %, the
 photograph. 80 % at first launch.
 
-- **The hologram**: points of light, lit as the 3D heads' were. The first portraits' points filled the face
-  evenly, then a line drawing showed it flat (2026-11-28); the heads' points read as a face because the
-  light caught them where the surface turns away. The portrait's relief (`relief.png`) does the same: on a
-  grid laid on the face at rest (130 per height of the portrait), more points, bigger and brighter, where
-  the surface turns away (the contours, the nose's sides, the eyes' hollows, the lips, the strands), few
-  and dim where it faces the viewer. The eyes, the brows and the lips, which a relief hardly shows, are
-  dotted along their lines (`features.png`, 190 per height). The points ride on the very shape the
-  photograph shows (§ 8.1), so that the two never part between 0 % and 100 %; inside an open mouth, where the
-  face at rest would be stretched, none shows.
+- **The hologram**: points of light, laid and lit as the 3D heads' were. The first portraits' points filled
+  the face evenly, then a line drawing showed it flat, then points lit by the relief on a grid flat on the
+  picture read as a sketch (2026-11-28). The heads' points were their mesh's vertices, spread evenly over
+  the head: on the screen, their rows drew closer where the surface turned away, and the light caught them
+  there. The portrait's grid lies on its relief likewise (`surface.bin`: each point's way along the surface
+  from the face's middle; 75 rows per height of the portrait where the face looks at the viewer, up to
+  twice closer where it turns away; the rows rising towards the ears below the eyes, as the jaw does): few
+  points, small and dim, where the face looks at the viewer, more, bigger and brighter on the contours, the
+  nose's sides, the eyes' hollows, the lips (`relief.png`). The hair and the clothes keep fewer, dimmer
+  (`skin.png`). The eyes, the brows and the lips, which a relief hardly shows, are beaded along their lines
+  (`features.png`, 115 per height). A point is round and at least a pixel and a half wide, whatever the
+  window. The points ride on the very shape the photograph shows (§ 8.1), so that the two never part
+  between 0 % and 100 %; inside an open mouth, none shows.
 - **The blend**: the points fade as the photograph rises, in the hologram's colour first, then in its own; the
   halo, the scanlines, the flicker, the band and the plinth fade likewise.
 - **The point head** has no photograph: it ignores the gauge.

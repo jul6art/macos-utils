@@ -349,13 +349,16 @@ public final class HoloRenderer: @unchecked Sendable {
         encoder.setFragmentTexture(portrait.cavity, index: 13)
         encoder.setFragmentTexture(portrait.upper, index: 14)
         encoder.setFragmentTexture(portrait.lower, index: 15)
+        encoder.setFragmentTexture(portrait.surface, index: 16)
+        encoder.setFragmentTexture(portrait.skin, index: 17)
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
     }
 
-    /// The hologram's points (spec, § 8.3), per height of the portrait: lit by the relief, about 7 pixels apart
-    /// on a 1,008-pixel portrait, before the even areas leave most of them out; on the features' lines, about 5.
-    static let portraitDensity: Float = 130
-    static let portraitLines: Float = 190
+    /// The hologram's points (spec, § 8.3), per height of the portrait, along its surface: about 13 pixels apart
+    /// on a 1,008-pixel portrait where it faces the viewer, as the 3D heads' were, closer where it turns away; on
+    /// the features' lines, about 9, as beads rather than a line.
+    static let portraitDensity: Float = 75
+    static let portraitLines: Float = 115
 
     /// The frame's 0...1 to the portrait's (scale, offset): the head, hair included, at most 62 % of the frame's
     /// height and 80 % of its width, its top 12 % below the frame's, centred across. The portrait's own edges fade

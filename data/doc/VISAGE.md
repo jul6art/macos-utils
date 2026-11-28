@@ -303,8 +303,9 @@ The faces
 Twenty faces, ten women and ten men named after stars: invented people, drawn
 by an image generator, in the image of no one. Each speaks, blinks, smiles and
 turns its head as a real person would, with the beauty of its portrait. The
-realism gauge takes them from a hologram of light points, lit by the face's
-relief as a sculpture would be, to the photograph:
+realism gauge takes them from a hologram of light points, laid over the
+face's relief as the first 3D heads' mesh was and lit as a sculpture would be,
+to the photograph:
 
 <p align="center">
     <img src="/data/doc/images/visage/faces.webp" alt="The faces as holograms" width="720">
