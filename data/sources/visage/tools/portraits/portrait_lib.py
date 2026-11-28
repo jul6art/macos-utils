@@ -1,10 +1,12 @@
 """portrait_lib.py <code dir> <source portrait> <work dir>: LivePortrait's part of a Visage portrait (make.sh).
 Writes, for the source (already enlarged):
-  expr/<name>.png   the face's 512-pixel crop, frontal, one per expression (mouth open x round, blinks)
+  expr/<name>.png   the face's 512-pixel crop, frontal, one per expression: the mouth open x round, made of real
+                    mouths' shapes (visemes.npz: from closed to "a", and from "ou" to "o"), and the blinks
   pose/<name>.png   the whole portrait turned (closed mouth), one per pose of the grid: their flows give the poses
   crop.json         the crop's affine to the source, the paste mask's file, the grids, the eye ratio"""
 import json, os, sys, time
 CODE, SRC, WORK = sys.argv[1:4]
+VISEMES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "visemes.npz")
 sys.path.insert(0, CODE); os.chdir(CODE)
 import cv2, numpy as np, torch
 from src.config.argument_config import ArgumentConfig
@@ -27,27 +29,27 @@ x_info = wrapper.get_kp_info(I_s); f_s = wrapper.extract_feature_3d(I_s); x_s = 
 mask = prepare_paste_back(inf.mask_crop, crop["M_c2o"], dsize=(img.shape[1], img.shape[0]))
 eye0 = float(calc_eye_close_ratio(lmk[None]).mean()); lip0 = float(calc_lip_close_ratio(lmk[None])[0][0])
 
-def smile_delta(v, d):
-    for k, j, c in ((20, 1, -0.01), (14, 1, -0.02), (17, 1, 0.0065), (17, 2, 0.003), (13, 1, -0.00275),
-                    (16, 1, -0.00275), (3, 1, -0.0035), (7, 1, -0.0035)):
-        d[0, k, j] += v * c
-    return d
-def purse_delta(v, d):
-    for k, j, c in ((14, 1, 0.001), (3, 1, -0.0005), (7, 1, -0.0005), (17, 2, -0.0005)):
-        d[0, k, j] += v * c
-    return d
+# The mouth's shapes, measured on real faces (visemes.py), laid on the lips' keypoints only.
+SHAPES = {k: torch.from_numpy(v).reshape(1, 21, 3) for k, v in np.load(VISEMES).items()}
+LIPS = [6, 12, 14, 17, 19, 20]
 
 @torch.no_grad()
-def render(yaw=0.0, pitch=0.0, lip=None, eye=None, smile=0.0, purse=0.0):
+def render(yaw=0.0, pitch=0.0, mouth=None, eye=None):
     R_d = get_rotation_matrix(x_info["pitch"] + pitch, x_info["yaw"] + yaw, x_info["roll"])
     exp = x_info["exp"].clone()
-    if smile: exp = smile_delta(smile, exp)
-    if purse: exp = purse_delta(purse, exp)
+    for name, weight in (mouth or {}).items():
+        if weight: exp[:, LIPS, :] += weight * SHAPES[name].to(exp.device, exp.dtype)[:, LIPS, :]
     x_d = x_info["scale"] * (x_info["kp"] @ R_d + exp) + x_info["t"]
     if eye is not None: x_d = x_d + wrapper.retarget_eye(x_s, wrapper.calc_combined_eye_ratio([[eye]], lmk))
-    if lip is not None: x_d = x_d + wrapper.retarget_lip(x_s, wrapper.calc_combined_lip_ratio([[lip]], lmk))
     x_d = wrapper.stitching(x_s, x_d)
     return wrapper.parse_output(wrapper.warp_decode(f_s, x_s, x_d)["out"])[0]
+
+def mouth(o, r):
+    """Open o (0 closed, 1 a speaking "a"), round r: unrounded, closed to "a", a little "i" in its width; rounded,
+    always a small "o" at least (a rounded vowel barely opens the jaw: as "ou" alone, the lips hardly showed it),
+    up to a full one, the lips pushed out the more the less it opens."""
+    rounded = min(1.0, 0.4 + 1.2 * o)
+    return {"A": (1 - r) * o, "E": 0.3 * (1 - r) * min(1.0, o * 3), "OU": 1.3 * r * (1 - rounded), "O": r * rounded}
 
 OPEN = [i / 7 for i in range(8)]; ROUND = [0.0, 0.5, 1.0]
 YAW = [-15, -10, -5, 0, 5, 10, 15]; PITCH = [-6, -3, 0, 3, 6]
@@ -56,8 +58,7 @@ t0 = time.time()
 def save(path, rgb): cv2.imwrite(path, cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR))
 for oi, o in enumerate(OPEN):
     for ri, r in enumerate(ROUND):
-        lip = lip0 + 0.4 * o if o > 0 else None
-        save(f"{WORK}/expr/o{oi}r{ri}.png", render(lip=lip, smile=0.6 * min(1.0, o / 0.3) * (1 - r), purse=12.0 * r))
+        save(f"{WORK}/expr/o{oi}r{ri}.png", render(mouth=mouth(o, r)))
 save(f"{WORK}/expr/blink.png", render(eye=0.0))
 save(f"{WORK}/expr/half.png", render(eye=eye0 * 0.45))
 for yi, yaw in enumerate(YAW):

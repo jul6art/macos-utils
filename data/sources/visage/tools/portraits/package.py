@@ -4,7 +4,8 @@
   matte.png           the person against the background (Vision): the nights show around them
   flows.bin           float16 [yaw][pitch][h][w][2]: for each pose of the grid, where each point of the turned
                       portrait lies on the frontal one (0...1 of the portrait, y down)
-  portrait.json       the grids, the patch, the eyes' band, the flows' size, the expressions' names"""
+  portrait.json       the grids, the patch, the eyes' band, the head's box, the flows' size, the expressions'
+                      names"""
 import json, os, sys
 import cv2, numpy as np
 WORK, OUT = sys.argv[1:3]
@@ -46,8 +47,15 @@ flows.astype("<f2").tofile(f"{OUT}/flows.bin")
 face = json.load(open(f"{WORK}/landmarks.json"))[0]
 eyes = np.array(face["leftEye"] + face["rightEye"] + face["leftBrow"] + face["rightBrow"])
 band = [eyes[:, 0].min() - 0.06, 1 - eyes[:, 1].max() - 0.03, eyes[:, 0].max() + 0.06, 1 - eyes[:, 1].min() + 0.05]
+# The head's box, hair included, down to the chin (0...1 of the portrait, y down): the window frames it.
+chin = 1 - min(p[1] for p in face["contour"])
+person = cv2.resize(matte, (W, H), interpolation=cv2.INTER_LINEAR) > 127
+rows = np.arange(H)[:, None] < int(chin * H)
+ys, xs = np.nonzero(person & rows)
+head = [xs.min() / W, ys.min() / H, (xs.max() + 1) / W, chin]
 json.dump({"size": [W, H], "patch": [int(x0), int(y0), int(x1 - x0), int(y1 - y0)], "open": info["open"],
            "round": info["round"], "yaw": info["yaw"], "pitch": info["pitch"], "flowSize": [fw, fh],
-           "eyes": [round(float(v), 4) for v in band], "expressions": names}, open(f"{OUT}/portrait.json", "w"), indent=1)
+           "eyes": [round(float(v), 4) for v in band], "head": [round(float(v), 4) for v in head],
+           "expressions": names}, open(f"{OUT}/portrait.json", "w"), indent=1)
 total = sum(os.path.getsize(f"{OUT}/{f}") for f in os.listdir(OUT))
 print("PACKAGE", OUT, len(os.listdir(OUT)), "files,", round(total / 1e6, 2), "MB")
