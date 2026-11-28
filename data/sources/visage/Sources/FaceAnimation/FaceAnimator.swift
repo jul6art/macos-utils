@@ -84,11 +84,14 @@ public final class FaceAnimator: @unchecked Sendable {
     /// the gaze rests on the camera.
     public var lookAt: SIMD2<Float>?
 
-    /// Whether the person smiles, as the camera sees it (`SmileReader`): after a beat, the face smiles back, as
-    /// long as they do and a little longer.
+    /// Whether the person smiles, as the camera sees it (`SmileReader`): after a beat, the face smiles back,
+    /// briefly (`answerHold`), and not again before `answerGap`.
     public var viewerSmiles = false
     private var smileSeen: Double?
+    /// Whether the smile seen now was answered, or let go because the last answer was too recent.
+    private var smileDecided = false
     private var lastViewerSmile: Double = -10
+    private var answerStart: Double = -100
     private var greetingStart: Double = -10
 
     /// The person waved (`WaveReader`): a broad smile, the brows raised, a nod.
@@ -291,18 +294,31 @@ public final class FaceAnimator: @unchecked Sendable {
 
     /// How broad the answering smile is: the resting smile is 0.4.
     static let answeringSmile: Float = 0.85
+    /// How long the face holds a smile answering the person's, in seconds, whatever theirs lasts, and how long
+    /// before it answers another: short and seldom. Vision can take a word or a head come closer for a smile,
+    /// and a face that misread one grinned on, teeth showing, at someone who did not smile (2026-11-29).
+    static let answerHold = 1.5
+    static let answerGap = 15.0
     /// How long a wave's smile lasts, in seconds.
     static let greetingSmile = 2.8
 
     private func answer(moment: ConversationMoment, targets: inout [Int: Float]) {
         if viewerSmiles {
-            if smileSeen == nil { smileSeen = time }
+            if smileSeen == nil {
+                smileSeen = time
+                smileDecided = false
+            }
             lastViewerSmile = time
         } else if time - lastViewerSmile > 0.8 {
             smileSeen = nil
         }
+        // After a beat, once: answered if the last answer is far enough, let go otherwise.
+        if let since = smileSeen, !smileDecided, time - since > 0.35 {
+            smileDecided = true
+            if time - answerStart >= Self.answerGap { answerStart = time }
+        }
         var smile: Float = 0
-        if let since = smileSeen, time - since > 0.35 { smile = Self.answeringSmile }
+        if time - answerStart < Self.answerHold { smile = Self.answeringSmile }
         let greeting = time - greetingStart
         // A wave is answered by a broad smile, held long enough to be seen, the brows raised as it comes.
         if greeting >= 0, greeting < Self.greetingSmile { smile = max(smile, Self.answeringSmile) }
