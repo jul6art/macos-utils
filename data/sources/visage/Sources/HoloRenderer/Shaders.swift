@@ -167,7 +167,8 @@ enum HoloShaders {
         }
 
         // 3. A portrait (§ 8.1): the expression, warped by the pose's flow, cut out by its matte, into the light
-        // buffer as the points are; the hologram's layers come after, in the composite. Same layout as
+        // buffer as the points are; the hologram's layers come after, in the composite. Towards the hologram, the
+        // portrait is points of light, as the heads were; towards the real, the photograph. Same layout as
         // `PortraitUniforms` in HoloRenderer.
         struct PortraitUniforms {
             float4 fit;          // the screen's 0...1 to the portrait's: scale (xy), offset (zw)
@@ -179,16 +180,34 @@ enum HoloShaders {
             float4 colour;       // the hologram's colour
             float4 roll;         // cos, sin of the tilt; its pivot (zw)
             float lid;           // 0 open, 0.5 half shut, 1 shut
-            float realism;       // 0 the hologram's light, 1 the photograph
+            float realism;       // 0 the hologram's points, 1 the photograph
             float opacity;       // a change of face fades it
             float glow;
             float aspect;        // the portrait's width over its height
-            float pad0;
-            float pad1;
-            float pad2;
+            float density;       // the points, per height of the portrait
+            float time;
+            float pad;
         };
 
         static float softBand(float v, float a, float b, float f) { return saturate((v - a) / f) * saturate((b - v) / f); }
+
+        /// The expression at a point of the frontal portrait: the mouth's four images, then the lids.
+        static float3 expressionAt(float2 at, constant PortraitUniforms& p, sampler s, texture2d<float> base,
+                                   texture2d<float> m0, texture2d<float> m1, texture2d<float> m2, texture2d<float> m3,
+                                   texture2d<float> halfShut, texture2d<float> shut) {
+            if (!(all(at >= p.patch.xy) && all(at <= p.patch.xy + p.patch.zw))) { return base.sample(s, at).rgb; }
+            float2 local = (at - p.patch.xy) / p.patch.zw;
+            float3 colour = m0.sample(s, local).rgb * p.mouth.x + m1.sample(s, local).rgb * p.mouth.y
+                          + m2.sample(s, local).rgb * p.mouth.z + m3.sample(s, local).rgb * p.mouth.w;
+            if (p.lid > 0.0) {
+                float band = softBand(at.y, p.eyes.y, p.eyes.w, 0.03) * softBand(at.x, p.eyes.x, p.eyes.z, 0.04);
+                float3 halfway = halfShut.sample(s, local).rgb;
+                float3 lids = p.lid < 0.5 ? mix(colour, halfway, p.lid * 2.0)
+                                          : mix(halfway, shut.sample(s, local).rgb, p.lid * 2.0 - 1.0);
+                colour = mix(colour, lids, band);
+            }
+            return colour;
+        }
 
         fragment float4 portraitFragment(FullOut in [[stage_in]], constant PortraitUniforms& p [[buffer(0)]],
                                          texture2d<float> base [[texture(0)]],
@@ -198,6 +217,7 @@ enum HoloShaders {
                                          texture2d<float> matte [[texture(7)]],
                                          texture2d_array<float> flows [[texture(8)]]) {
             constexpr sampler s(filter::linear, address::clamp_to_edge);
+            const float3 luma = float3(0.299, 0.587, 0.114);
             float2 uv = in.uv * p.fit.xy + p.fit.zw;
             // The tilt, about the neck, in square units: the picture turns counter-clockwise on the screen.
             float2 d = (uv - p.roll.zw) * float2(p.aspect, 1.0);
@@ -212,28 +232,55 @@ enum HoloShaders {
                 if (p.poseWeights[k] > 0.0) { flow += p.poseWeights[k] * flows.sample(s, uv, uint(p.poseLayers[k] + 0.5)).xy; }
             }
             float2 at = uv + flow;
-            float3 colour;
-            if (all(at >= p.patch.xy) && all(at <= p.patch.xy + p.patch.zw)) {
-                float2 local = (at - p.patch.xy) / p.patch.zw;
-                colour = m0.sample(s, local).rgb * p.mouth.x + m1.sample(s, local).rgb * p.mouth.y
-                       + m2.sample(s, local).rgb * p.mouth.z + m3.sample(s, local).rgb * p.mouth.w;
-                if (p.lid > 0.0) {
-                    float band = softBand(at.y, p.eyes.y, p.eyes.w, 0.03) * softBand(at.x, p.eyes.x, p.eyes.z, 0.04);
-                    float3 halfway = halfShut.sample(s, local).rgb;
-                    float3 lids = p.lid < 0.5 ? mix(colour, halfway, p.lid * 2.0)
-                                              : mix(halfway, shut.sample(s, local).rgb, p.lid * 2.0 - 1.0);
-                    colour = mix(colour, lids, band);
+
+            // The points: laid on the frontal portrait, so that they move with the face, its mouth and its lids. Each takes the picture's light at its centre: bigger and brighter where the face
+            // is lit, dim in the hair; the silhouette glows, as the heads' rims did.
+            float3 rgb = float3(0.0);
+            float alpha = 0.0;
+            float points = 1.0 - p.realism;
+            if (points > 0.0) {
+                // Scattered, not a printer's screen: one point per cell of a square grid, at a random place in
+                // it; the nearest of the nine around wins.
+                float2 q = at * float2(p.aspect, 1.0) * p.density;
+                float2 cell = floor(q);
+                float best = 1e9;
+                float2 nearest = q;
+                float seed = 0.0;
+                for (int j = -1; j <= 1; j++) {
+                    for (int i = -1; i <= 1; i++) {
+                        float2 c = cell + float2(i, j);
+                        float2 point = c + 0.15 + 0.7 * float2(hash2(c), hash2(c + 17.31));
+                        float2 v = q - point;
+                        float dd = dot(v, v);
+                        if (dd < best) { best = dd; nearest = point; seed = hash2(c + 3.7); }
+                    }
                 }
-            } else {
-                colour = base.sample(s, at).rgb;
+                float2 centre = nearest / (p.density * float2(p.aspect, 1.0));
+                float lit = saturate(dot(expressionAt(centre, p, s, base, m0, m1, m2, m3, halfShut, shut), luma));
+                float e = 1.5 / p.density;
+                float edge = abs(matte.sample(s, centre + float2(e, 0.0)).r - matte.sample(s, centre - float2(e, 0.0)).r)
+                           + abs(matte.sample(s, centre + float2(0.0, e)).r - matte.sample(s, centre - float2(0.0, e)).r);
+                float sparkle = 0.8 + 0.4 * seed + 0.1 * sin(p.time * 2.3 + seed * 6.28);
+                float radius = 0.09 + 0.2 * sqrt(lit);
+                float distance = sqrt(best);
+                float w = max(fwidth(distance), 1e-4);
+                float spot = 1.0 - smoothstep(radius - w, radius + w, distance);
+                float light = spot * matte.sample(s, centre).r * (0.2 + 2.6 * pow(lit, 1.4) + 1.2 * edge) * sparkle
+                            * (0.8 + 0.4 * p.glow) * points;
+                rgb = p.colour.rgb * light;
+                alpha = saturate(light);
             }
-            float alpha = matte.sample(s, at).r * p.opacity * frame;
-            // Towards the hologram: the picture's light in the hologram's colour, a little see-through.
-            float lum = dot(colour, float3(0.299, 0.587, 0.114));
-            float3 holo = p.colour.rgb * (0.12 + 1.2 * lum) * (0.8 + 0.3 * p.glow);
-            float3 rgb = mix(holo, colour, p.realism);
-            alpha *= mix(0.85, 1.0, p.realism);
-            return float4(rgb * alpha, alpha);
+
+            // The photograph, rising with the realism: in the hologram's colour first, then in its own.
+            if (p.realism > 0.0) {
+                float3 colour = expressionAt(at, p, s, base, m0, m1, m2, m3, halfShut, shut);
+                float3 tinted = p.colour.rgb * dot(colour, luma) * 1.4;
+                float3 photo = mix(tinted, colour, smoothstep(0.15, 0.9, p.realism));
+                float cover = matte.sample(s, at).r * p.realism;
+                rgb = photo * cover + rgb * (1.0 - cover);
+                alpha = cover + alpha * (1.0 - cover);
+            }
+            return float4(rgb, alpha) * (p.opacity * frame);
         }
 
         fragment float4 compositeFragment(FullOut in [[stage_in]], texture2d<float> scene [[texture(0)]],
