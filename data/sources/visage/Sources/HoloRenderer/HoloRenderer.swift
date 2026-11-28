@@ -54,8 +54,6 @@ public final class HoloRenderer: @unchecked Sendable {
     }
     /// The head fading out, and when it began to (the first frame drawn after the change).
     private var outgoing: (model: HeadModel, start: Double?)?
-    /// The portrait's mouth, eased from frame to frame, and when it was (`PortraitHead.ease`).
-    private var portraitMouth: (portrait: ObjectIdentifier, value: SIMD2<Float>, time: Double)?
 
     /// How long a change of face takes (spec, § 8.1: a fade, even while it speaks).
     public static let fadeDuration = 0.6
@@ -273,6 +271,7 @@ public final class HoloRenderer: @unchecked Sendable {
         var poseLayers: SIMD4<Float>
         var mouthLayers: SIMD4<Float>
         var lidLayers: SIMD4<Float>
+        var flowBox: SIMD4<Float>
         var colour: SIMD4<Float>
         var roll: SIMD4<Float>
         var lid: Float
@@ -292,13 +291,7 @@ public final class HoloRenderer: @unchecked Sendable {
         encoder: MTLRenderCommandEncoder
     ) {
         let index = portrait.index
-        let target = SIMD2(PortraitHead.openness(pose), PortraitHead.roundness(pose))
-        let time = Double(uniforms.time)
-        let previous = portraitMouth.flatMap { $0.portrait == ObjectIdentifier(portrait) ? $0 : nil }
-        let mouth = PortraitHead.ease(
-            previous?.value, towards: target, dt: Float(min(max(time - (previous?.time ?? time), 0), 0.1)))
-        if previous?.time != time { portraitMouth = (ObjectIdentifier(portrait), mouth, time) }
-        let frame = PortraitHead.frame(index, pose: pose, viewer: settings.viewer, mouth: mouth)
+        let frame = PortraitHead.frame(index, pose: pose, viewer: settings.viewer)
         let size = SIMD2(Float(index.size[0]), Float(index.size[1]))
         let patch = SIMD4(
             Float(index.patch[0]) / size.x, Float(index.patch[1]) / size.y, Float(index.patch[2]) / size.x,
@@ -314,7 +307,10 @@ public final class HoloRenderer: @unchecked Sendable {
             eyes: SIMD4(index.eyes[0], index.eyes[1], index.eyes[2], index.eyes[3]),
             mouth: vector(frame.mouth) { $0.weight }, poseWeights: vector(frame.poses) { $0.weight },
             poseLayers: vector(frame.poses) { Float($0.index) }, mouthLayers: vector(frame.mouth) { Float($0.index) },
-            lidLayers: SIMD4(lowHalf: portrait.lidLayers, highHalf: .zero), colour: uniforms.colour,
+            lidLayers: SIMD4(lowHalf: portrait.lidLayers, highHalf: .zero),
+            flowBox: SIMD4(
+                index.expressionFlowBox[0], index.expressionFlowBox[1], index.expressionFlowBox[2],
+                index.expressionFlowBox[3]), colour: uniforms.colour,
             roll: SIMD4(cos(frame.roll), sin(frame.roll), 0.5, 0.8), lid: frame.lid, realism: settings.realism,
             opacity: opacity, glow: uniforms.glow, aspect: size.x / size.y, density: Self.portraitDensity,
             time: uniforms.time, lines: Self.portraitLines)
@@ -330,13 +326,14 @@ public final class HoloRenderer: @unchecked Sendable {
         encoder.setFragmentTexture(portrait.flows, index: 8)
         encoder.setFragmentTexture(portrait.features, index: 9)
         encoder.setFragmentTexture(portrait.moves, index: 10)
+        encoder.setFragmentTexture(portrait.relief, index: 11)
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
     }
 
-    /// The hologram's points (spec, § 8.3), per height of the portrait: on its lines, about 5 pixels apart on a
-    /// 1,008-pixel portrait; scattered, about 11, before most of them are left out.
+    /// The hologram's points (spec, § 8.3), per height of the portrait: lit by the relief, about 7 pixels apart
+    /// on a 1,008-pixel portrait, before the even areas leave most of them out; on the features' lines, about 5.
+    static let portraitDensity: Float = 130
     static let portraitLines: Float = 190
-    static let portraitDensity: Float = 90
 
     /// The frame's 0...1 to the portrait's (scale, offset): the head, hair included, at most 62 % of the frame's
     /// height and 80 % of its width, its top 12 % below the frame's, centred across. The portrait's own edges fade

@@ -22,7 +22,8 @@ struct PortraitTests {
     private let index = PortraitHead.Index(
         size: [100, 80], patch: [0, 0, 100, 80], open: [0, 1], round: [0, 1], yaw: [-10, 0, 10], pitch: [-5, 0, 5],
         flowSize: [8, 6], eyes: [0.2, 0.3, 0.8, 0.5], head: [0.25, 0.05, 0.75, 0.8],
-        expressions: ["o0r0", "o0r1", "o1r0", "o1r1", "half", "blink"], expressionFlowSize: [8, 6])
+        expressions: ["o0r0", "o0r1", "o1r0", "o1r1", "half", "blink"], expressionFlowSize: [8, 6],
+        expressionFlowBox: [0.2, 0.2, 0.8, 0.9])
 
     private func pose(_ shapes: [(FaceShape, Float)] = [], head: SIMD3<Float> = .zero) -> FacePose {
         var pose = FacePose()
@@ -49,6 +50,8 @@ struct PortraitTests {
             #expect(index.yaw.contains(0) && index.pitch.contains(0))
             #expect(head.moves.arrayLength == index.expressions.count, "\(id)")
             #expect(head.features.width == index.size[0] / 2 && head.features.height == index.size[1] / 2, "\(id)")
+            #expect(head.relief.width == head.features.width && head.relief.height == head.features.height, "\(id)")
+            #expect(head.moves.width == index.expressionFlowSize[0] && index.expressionFlowBox.count == 4, "\(id)")
             #expect(
                 index.expressions[Int(head.lidLayers.x)] == "half"
                     && index.expressions[Int(head.lidLayers.y)] == "blink")
@@ -95,20 +98,6 @@ struct PortraitTests {
         // At rest, facing the viewer: the frontal pose alone.
         let frame = PortraitHead.frame(index, pose: pose(), viewer: .zero)
         #expect(frame.poses.first { $0.weight == 1 }?.index == 1 * 3 + 1)
-    }
-
-    @Test("the mouth eases towards the voice's: slower than the jaw, opening faster than it closes")
-    func ease() {
-        let target = SIMD2<Float>(1, 1)
-        #expect(PortraitHead.ease(nil, towards: target, dt: 1 / 60) == target)
-        #expect(PortraitHead.ease(.zero, towards: target, dt: 0) == .zero)
-        let frame = PortraitHead.ease(.zero, towards: target, dt: 1 / 60)
-        #expect(frame.x > 0.1 && frame.x < 0.2 && frame.y > 0.05 && frame.y < frame.x)
-        let closing = PortraitHead.ease(SIMD2(1, 1), towards: .zero, dt: 1 / 60)
-        #expect(1 - closing.x < frame.x)
-        var mouth = SIMD2<Float>.zero
-        for _ in 0..<60 { mouth = PortraitHead.ease(mouth, towards: target, dt: 1 / 60) }
-        #expect(mouth.x > 0.99 && mouth.y > 0.99)
     }
 
     @Test("the lids: open at rest, half shut halfway, shut in a blink")

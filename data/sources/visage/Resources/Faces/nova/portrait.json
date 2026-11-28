@@ -85,7 +85,13 @@
   "blink"
  ],
  "expressionFlowSize": [
-  96,
-  80
+  112,
+  114
+ ],
+ "expressionFlowBox": [
+  0.21205,
+  0.32738,
+  0.7665,
+  1.00595
  ]
 }
