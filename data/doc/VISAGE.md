@@ -57,15 +57,15 @@ file.
 | [Sources/AudioSource/](/data/sources/visage/Sources/AudioSource/) | Finds the AI app's audio processes, taps their sound, plays it back delayed |
 | [Sources/VoiceAnalysis/](/data/sources/visage/Sources/VoiceAnalysis/) | Energy, pitch, formants, fricatives and closures, 100 times a second, with Accelerate |
 | [Sources/FaceAnimation/](/data/sources/visage/Sources/FaceAnimation/) | The 52 ARKit face weights, the head and the gaze, frame by frame: speaking, listening, thinking |
-| [Sources/HoloRenderer/](/data/sources/visage/Sources/HoloRenderer/) | The faces' glTF reader and the hologram, in Metal |
+| [Sources/HoloRenderer/](/data/sources/visage/Sources/HoloRenderer/) | The portraits and the hologram, in Metal |
 | [Sources/Shared/](/data/sources/visage/Sources/Shared/) | The host clock everything is timed on, the brand's geometry, what Visage shares with Claude Code's voice |
 | [Sources/SpokenReply/](/data/sources/visage/Sources/SpokenReply/) | Claude Code's voice: the 🔊 line of its answers, its hooks' input, the choice of a voice |
 | [Sources/VisageVoice/](/data/sources/visage/Sources/VisageVoice/) | `visage-voice`, the voice that reads Claude Code's answers, inside Visage.app |
 | [claude-code/](/data/sources/visage/claude-code/) | The Claude Code plugin: its hooks hand each answer's 🔊 line to that voice |
 | [Sources/VisageApp/](/data/sources/visage/Sources/VisageApp/) | The app: menu bar, welcome, *Connect my AI*, settings, the face's window |
-| [Resources/](/data/sources/visage/Resources/) | The ten faces, and the interface's English and French strings |
+| [Resources/](/data/sources/visage/Resources/) | The faces, and the interface's English and French strings |
 | [Tests/](/data/sources/visage/Tests/) | Swift Testing, one folder per module |
-| [tools/faces/](/data/sources/visage/tools/faces/) | Rebuilds the faces with Blender (see *The faces*) |
+| [tools/portraits/](/data/sources/visage/tools/portraits/) | Makes a face from a portrait (see *The faces*) |
 | [brand/](/data/sources/visage/brand/) | The brand kit: code that writes the logos and draws the app icon |
 | [pilot/](/data/sources/visage/pilot/) | The pilot that measured capture and delayed playback before the app was written |
 | [docs/](/data/sources/visage/docs/) | The specification, the brand charter, the pilot's report |
@@ -269,8 +269,8 @@ opens with a right click on the face.
 
 | Card | Setting | What it does |
 | --- | --- | --- |
-| **Face** | the grid | ten faces, and the logo's point head |
-| | **Realism** | from a hologram of light (0 %) to skin and eyes (100 %) |
+| **Face** | the grid | the faces, and the logo's point head |
+| | **Realism** | from the hologram's light (0 %) to the photograph (100 %) |
 | | **Face size** | 50 to 200 % of the default window |
 | **Hologram** | colour | Ember (the default), Azure, Mint, Rose or Ivory |
 | | **Halo**, **Scanlines** | the glow around the light; the fine lines and the band that sweeps down the face |
@@ -300,47 +300,34 @@ opens with a right click on the face.
 The faces
 ---------
 
-Ten faces, five women and five men, invented, of different ages and origins:
-Léa, Amara, Mei, Inès, Hélène, Hugo, Kofi, Kenji, Malik and Bernard. All of
-them share one mesh, so one animation drives them all. The realism gauge takes
-them from a hologram of light points to a lit face:
+Two faces for now, Nova and Iris: invented people, drawn by an image generator,
+in the image of no one. Each speaks, blinks and turns its head as a real person
+would, with the beauty of its portrait. The realism gauge takes them from the
+hologram's light to the photograph:
 
 <p align="center">
-    <img src="/data/doc/images/visage/faces.webp" alt="The ten faces as holograms" width="720">
-    <img src="/data/doc/images/visage/faces-real.webp" alt="The ten faces at full realism" width="720">
+    <img src="/data/doc/images/visage/faces.webp" alt="The faces as holograms" width="720">
+    <img src="/data/doc/images/visage/faces-real.webp" alt="The faces at full realism" width="720">
 </p>
 
-They come from MakeHuman, through its Blender extension
-[MPFB](https://extensions.blender.org/add-ons/mpfb/) and its
-[CC0 assets](https://static.makehumancommunity.org/about/license.html) (the
-heads, eyes, brows, lashes, teeth, hair, and the `faceunits01` pack of 52 ARKit
-face shapes), dressed from the community's
-[asset packs](https://static.makehumancommunity.org/assets/assetpacks/index.html):
-skins (`skins01`, `skins02`), irises (`system_eye_materials01`) and hair
-materials (`system_hair_materials01`, `system_hair_materials02`), all CC0, and
-two hairstyles by Elvaerwyn, from the `hair02` pack, under CC-BY:
-
-- Léa's: [Ashley May hair](http://www.makehumancommunity.org/node/1861)
-  (`elvs_ashley_may_hair`), by Elvaerwyn, CC-BY;
-- Inès's: [Hazel hair](http://www.makehumancommunity.org/node/2816)
-  (`elvs_hazel_hair`), by Elvaerwyn, CC-BY.
-
-Both are fitted to the faces' heads, trimmed and recoloured here. Everything
-else the faces are made of can be redistributed freely, without attribution.
-[tools/faces/](/data/sources/visage/tools/faces/) rebuilds them:
+A portrait-animation model,
+[LivePortrait](https://github.com/KwaiVGI/LivePortrait) (MIT), made each one's
+expressions once, from its still: the mouth from closed to wide open, smiling or
+round, the lids half and wholly shut, and the head turned over a grid of poses.
+[Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) (BSD-3) enlarged them.
+Visage plays that small library, about 5 MB a face: it warps the expression the
+voice asks for by the pose the head is in. The app never runs the models.
+[tools/portraits/](/data/sources/visage/tools/portraits/) makes a face:
 
 ```shell
-sh data/sources/visage/tools/faces/build.sh            # the ten faces
-sh data/sources/visage/tools/faces/build.sh lea hugo   # only these
+sh data/sources/visage/tools/portraits/make.sh data/sources/visage/tools/portraits/sources/nova.png nova
+sh data/sources/visage/tools/portraits/make.sh data/sources/visage/tools/portraits/sources/iris.png iris 0.16,0.38,1.0
 ```
 
-It needs Blender with MPFB and these packs, only to rebuild the faces: the app
-itself never needs Blender. Each face is a set of values in
-[presets.json](/data/sources/visage/tools/faces/presets.json): MakeHuman's
-weighted targets, proportions, skin, irises, hair and its material, hair and
-brow colours. Every clone of this
-repository carries all ten, so a face's mesh stays under 3 MB and its textures
-under 2.5 MB.
+It needs the models and a Python environment for them, about 1.7 GB, listed in
+[make.sh](/data/sources/visage/tools/portraits/make.sh): only to make a face,
+and deletable afterwards. The faces' names and genders are in
+[faces.json](/data/sources/visage/Resources/Faces/faces.json).
 
 How it works
 ------------
@@ -488,7 +475,5 @@ License
 -------
 
 The MacOS Utils is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
-The faces are made of CC0 assets and two CC-BY hairstyles by Elvaerwyn, credited
-in *The faces*.
 
 &copy; 2026 [jul6art](https://devinthehood.com)

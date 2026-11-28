@@ -13,8 +13,8 @@
 
 | # | Question | Decision |
 |---|---|---|
-| Q1 | Where do the heads come from? | **MakeHuman**, through its Blender extension **MPFB2** and the **faceunits01** pack (52 ARKit shapes): CC0 licence, an active community, the same mesh for every head (§ 8.1). |
-| Q2 | How many faces? | **10**: 5 men and 5 women, invented, of various ages and origins. |
+| Q1 | Where do the heads come from? | **Portraits animated from a still** (2026-11-28, § 8.1): invented people drawn by an image generator, made to speak and turn by a portrait-animation model (LivePortrait) once, at build time; the app plays the result. Until then, ten **MakeHuman** heads (2026-11-26): never better than a game character, they were dropped. |
+| Q2 | How many faces? | **Two for now**, Nova and Iris (2026-11-28), from a sheet of twenty invented people (ten women, ten men): more can be made the same way, each a few MB. It was **10** MakeHuman heads, 5 men and 5 women. |
 | Q3 | Which window? | **Two modes**: floating (the default) and classic (§ 9.1). There were three at first; the one transparent among the other windows went on 2026-11-26: on the first try, the face slipped behind Claude at the first click. |
 | Q4 | Which repository? | **Public, under the MIT licence**: a gift. Visage joins **`macos-utils`** (public, MIT), in `data/sources/visage/` (§ 10.1). |
 | Q5 | A browser mode? | **No**: the official app only. |
@@ -26,7 +26,7 @@
 
 When you talk to Claude (or ChatGPT) in voice mode on the Mac, a hologram face floats on the desktop and
 speaks with its voice. It is accurate enough that **you believe it is the one speaking**. You pick it among
-10 faces, 5 men and 5 women.
+the portraits: invented people, as real as a photograph.
 
 ## 2. Principles
 
@@ -356,107 +356,73 @@ random intervals), so that nothing repeats.
 
 ## 8. Faces and hologram rendering
 
-### 8.1 The faces: MakeHuman (MPFB2)
+### 8.1 The faces: portraits animated from a still
 
-**The choice.** Three sources were compared:
+**Why.** Visage's first faces were ten MakeHuman heads (MPFB2, CC0), drawn as points and, towards the
+realistic end, as textured surfaces. However they were dressed (community skins, irises, hair), they stayed
+game characters, and their hair a helmet; a still put on the depth of a fitted head (2026-11-28) kept the
+photograph's beauty but tore at the lips and stretched when it turned. The faces are now **portraits**: an
+image generator draws invented people, and a portrait-animation model, run once by `tools/portraits`, makes
+them speak, blink and turn. The app never runs the model: it plays a small library made from it.
 
-| | **MakeHuman (MPFB2)** | MetaHuman (Epic) | Rocketbox (Microsoft) |
-|---|---|---|---|
-| Licence | **CC0**: free redistribution, no attribution; the community's packs add CC0 skins, irises and hair materials, and hairstyles under CC-BY (attribution) | Unreal Engine's licence. Usable outside Unreal since 2025, but the files stay under Epic's licence: they cannot be put under MIT, and redistributing them raw in a public repository is not clearly allowed. A moving licence: an AI clause added in June 2025, lifted in October 2026. | MIT |
-| Community | active: official Blender extension, MPFB 2.0.16 in June 2026 | huge | repository archived on 2026-10-02 |
-| Realism | good for shapes, average for skin | the best | low (2010s, few polygons) |
-| 52 ARKit shapes | **native** (faceunits01 pack) | to bake from the ARKit mapping pose, in Unreal | yes (added in 2022) |
-| Same mesh for every head | yes | yes | yes |
-| Tool | Blender (free) | Unreal Engine (heavy) | Maya or Unity |
+**Who.** Invented people only (synthetic, in the image of no real person), drawn for Visage: never a photo
+of someone. Nova and Iris come from a sheet of twenty portraits; Iris's hair was turned blue by
+`recolour.py`.
 
-**Verdict: MakeHuman.** It is the only source both realistic enough and possible to give away. MetaHuman
-would make finer faces, but they cannot be given. And in a hologram, skin nearly disappears: realism comes
-from the **shapes**, the **eyes** and the **motion**. MakeHuman holds the shapes, the animation (§ 7) does
-the rest.
-
-**The 10 faces**: 5 men and 5 women, from 20 to 65 years old, of various origins, all **invented**
-(synthetic people, in the image of no real person). They are picked in a grid, and the face can be changed
-live, with a fade, even while it speaks.
-
-**What pushes the realism**:
-- separate eyes that turn with the gaze; eyelashes and brows, laid softly over the skin;
-- skins, irises and hair from the community's packs: MakeHuman's own skins are smooth and pale at the lips,
-  its irises flat, its hair a helmet with a hard edge on the forehead. Freckled or warmer skins (`skins01`,
-  `skins02`), finer irises (`system_eye_materials01`), finer materials for MakeHuman's short and long
-  styles (`system_hair_materials01` and `02`), all CC0; and two styles by Elvaerwyn that fall naturally,
-  Léa's and Inès's (`hair02`, CC-BY, credited in `data/doc/VISAGE.md`). Other styles of the pack were
-  tried and left: a fringe of separate strands that falls over the eyes goes whole when the hair is tidied, and the
-  forehead is left bare;
-- hair rendered as hologram strands;
-- teeth and a tongue that follow the jaw: each faceunits01 shape is refitted on them and saved as a shape of
-  their own, so they move like the head;
-- per-face settings in `presets.json`: MakeHuman's weighted targets (`features`), `proportions`, the
-  `skin`, the irises (`eyes`), the hair and its material (`hair`, `hairMaterial`), and the colours of the
-  hair and the brows;
-- at rest, relaxed eyelids and a hint of a smile.
-
-Not done yet, to be judged on the blind test (R6) first: subdivision at export, a normal map taken from a
-CC0 skin, the cornea and its wet reflection. The pack's textures serve the realistic end of the gauge
-(§ 8.3).
-
-**The build chain**:
+**The chain** (`sh tools/portraits/make.sh <portrait> <id> [<hair r,g,b>]`, about a minute a face):
 
 ```
-tools/faces/
-  presets.json         the 10 faces: MakeHuman settings (gender, age, origins, weight, muscle),
-                       weighted targets, proportions, skin, irises, hair and its material, brows,
-                       lashes, colours
-  build_faces.py       Blender with no interface (blender -b -P): creates each face with MPFB2, bakes its
-                       morphology, adds eyes, brows, lashes, teeth, tongue and hair, loads the 52 shapes,
-                       saves them on each object, keeps the head and the neck (25 cm), removes the hidden
-                       faces, exports a .glb, then writes one texture per part next to it
-                       (<face>.<part>.jpg or .png, § 8.3)
-  build.sh             runs it (every face, or the ones named) and copies presets.json
-Resources/Faces/       the generated files, committed: building the app needs no Blender
+tools/portraits/
+  sources/<id>.png     the still, cut from the sheet (300 × 250)
+  enlarge.py           Real-ESRGAN × 4, mixed at 60 % with a plain Lanczos enlargement: the eyes and the
+                       hair crisp, the skin keeps its grain instead of turning to plastic
+  mask.swift           Vision's person matte: the nights show around the person (§ 9.4)
+  landmarks.swift      Vision's face landmarks: where the eyes are
+  recolour.py          another hair colour, its light kept (optional)
+  portrait_lib.py      LivePortrait (MIT), on Apple's GPU: the face's expressions, frontal, in its 512 crop
+                       (the mouth opened by its lip ratio in 8 steps, with a little smile when speaking,
+                       rounded by pursing in 3; the lids half and wholly shut), and the whole portrait
+                       turned over a grid of poses (yaw −15° to 15° by 5°, pitch −6° to 6° by 3°)
+  package.py           the expressions enlarged again and pasted back, the matte, the flows, the index
+  make.sh              all of it, into Resources/Faces/<id>
+Resources/Faces/       the portraits, committed (faces.json lists them: id, name, gender)
 ```
 
-**Hidden faces are removed at build time.** The hologram's light is additive: it goes through everything.
-The inside of the mouth and the back of the eye sockets, behind the eyeballs, showed through the face: two
-rings around the eyes, like glasses, and a third around the mouth. A face is kept if, from one millimetre
-above its centre, a ray towards one of 120 viewpoints (up to 70° to the side, 35° up or down) meets neither
-the head nor the eyes. The millimetre matters: the centre of a non-planar quad sinks under its own surface
-where the skin bulges, and the ray hit the face itself. Those faces were wrongly removed, holes invisible as
-points that riddled the skin as a surface. About 1,200 faces out of 8,500 go, the back of the skull
-included: it is never seen.
+The models live outside the repository, in `~/.cache/visage-lab` (about 1.7 GB, deletable once the faces are
+made): LivePortrait's code and human weights (MIT; its InsightFace detector is for non-commercial use, which
+a free tool run at home is), Real-ESRGAN's x4plus weights (BSD-3), and a Python 3.12 environment for them.
+`make.sh`'s header lists what to fetch and from where.
 
-**The hair is tidied at build time.** It never covers the face below the brows: a strand of the `bob01` cut
-crossed Mei's from temple to chin. And nothing hangs behind a neck that no longer exists: Inès's ponytail
-showed under her chin.
+**What a portrait holds** (`Resources/Faces/<id>/`, 4 to 5 MB):
+- `base.jpg`, the enlarged portrait (1212 × 1008), frontal, mouth closed;
+- 26 expressions (`o<open>r<round>.jpg`, `half.jpg`, `blink.jpg`), the same frame with the face re-drawn;
+- `matte.png`, the person;
+- `flows.bin`: for each of the 35 poses, where each point of the turned portrait lies on the frontal one
+  (64 × 53, half floats), measured by optical flow between the model's turned and frontal portraits;
+- `portrait.json`: the grids, the eyes' band, the flows' size.
 
-**Every vertex is a point of light.** MakeHuman's mesh follows the features of the face: its loops draw the
-eyelids, the lips, the wings of the nose, and the hologram shows them. Sampling the surface uniformly was
-tried and dropped: the random grain drowned the modelling, and the face shrank to its outline. Vertices do
-crowd around the eyes, the mouth and the ears; each point there gives up a share of its light according to
-the number of its neighbours (within 4 mm), enough for those areas not to shine more than the rest without
-erasing the features. Of the eyeball, only the part visible between the eyelids lights up: the iris more
-than the white, the pupil dark.
+**How a frame is drawn** (`PortraitHead`, § 8.2): the mouth's state (`jawOpen` for the opening,
+`mouthFunnel` for the roundness) picks the four expressions around it and their weights; the lids
+(`eyeBlink`) lay the half-shut, then the shut eyes over the eyes' band; the head's pose, turned towards the
+viewer as the 3D head was, picks the four flows around it. The expression is **warped** by the blended flow,
+never two poses laid over each other: laid over, they showed the eyes twice. The tilt turns the picture about
+the neck. The model counts its angles the other way round from Visage, on both axes: `PortraitHead.angles`
+converts them, and a test pins the signs.
 
-**What each `.glb` holds** (glTF 2.0): the 52 ARKit shapes named after the standard (`jawOpen`,
-`mouthClose`, `mouthFunnel`…) in `extras.targetNames`, as sparse targets, and the texture coordinates; no
-material and no image (the textures sit next to it). The same naming for all, hence one shared animation;
-the mesh itself varies from face to face once the hidden faces are removed. Every clone of `macos-utils`
-downloads them, so each `.glb` must stay **under 3 MB** and each face's textures under 2.5 MB, and fewer
-than 40,000 points. A test checks it (§ 11.2).
+**The limits**: the head turns 15° each way and nods 6°; beyond, it stops. The gaze stays on the viewer. A
+portrait's 28 images take about 140 MB of GPU memory.
 
-**A home-made glTF loader** (positions, normals, texture coordinates, triangles, dense or sparse morph
-targets): about 200 lines, no library. A vertex on a texture seam is exported once per side, at the same
-place: drawn twice, it would make the seams shine; its twin serves the surface only.
-
-**Choosing the face**: a grid of thumbnails in the settings (each face at rest, made the first time the
-window opens, off the main thread), a list of names in the menu; the charter's point head besides the ten.
-The new face is read off the main thread, then replaces the old one with a 0.6 s fade after a brief glitch,
-even while it speaks.
+**Choosing the face**: a grid of thumbnails in the settings (each portrait at rest, made the first time the
+window opens, off the main thread), a list of names in the menu; the charter's point head besides. The new
+face is read off the main thread, then replaces the old one with a 0.6 s fade after a brief glitch, even
+while it speaks. A face saved before 0.3 (a MakeHuman head) becomes the first portrait.
 
 ### 8.2 The rendering: a real hologram
 
 A **home-made Metal** renderer: a single head to draw, a tailor-made effect, and no tie to SceneKit
 (deprecated in 2025) nor to RealityKit. The **shaders are compiled at launch** from their source
-(`makeLibrary(source:)`): Xcode's Metal toolchain is not needed. Morphing runs on the processor,
+(`makeLibrary(source:)`): Xcode's Metal toolchain is not needed. A portrait is a warp and a blend of its
+images on the GPU (§ 8.1). For the point head, morphing runs on the processor,
 position = base + Σ (weight × delta) over the vertices of each sparse target only: a few tens of thousands
 of points, a fraction of a millisecond.
 
@@ -464,15 +430,10 @@ The effect is built in layers, each adjustable:
 
 1. **The projector**: a discreet plinth under the head, a cone-shaped beam of light (additive gradient) and
    dust floating in the beam. It can be hidden.
-2. **The head's light**:
-   - additive transparency, with a depth pre-pass: the skin and the eyeballs, drawn first into the depth
-     buffer only, hide what is behind them from every angle (the hair at the back, the teeth behind closed
-     lips, the eye under a closing eyelid). Points are tested 1.5 mm forward there, so that the skin does
-     not hide its own points. The inside of the head is also removed at build time (§ 8.1), and the points
-     turned backwards go dark;
-   - a glowing outline (Fresnel);
-   - a luminance taken from the skin, so that the eyes, the brows and the lips stay readable;
-   - the mesh's edges, barely visible.
+2. **The head's light**: a portrait is drawn whole into the light buffer, cut out by its matte, then takes
+   the layers below like the points (§ 8.1, § 8.3). The charter's point head:
+   - additive transparency, the points turned backwards going dark;
+   - a glowing outline (Fresnel).
 3. **The signal**:
    - scrolling scanlines, interlacing (every other line a little darker, alternating at each frame) and
      grain;
@@ -495,29 +456,15 @@ is 60 frames a second (120 on a ProMotion display) while it speaks, 30 at rest.
 
 ### 8.3 The realism gauge
 
-A "Realism" slider in the settings, under the grid of faces: from 0 %, the hologram of points, to 100 %, the
-face as real as MakeHuman allows.
+A "Realism" slider in the settings, under the grid of faces: from 0 %, the hologram, to 100 %, the
+photograph. 80 % at first launch.
 
-- **The surface**: the triangles of each part, textured (skin, iris, hair, brows, lashes, teeth, tongue:
-  the packs' textures, reduced; the skin, a whole-body texture, cropped to the head), lit by a key light
-  at the top left, a fill light on the right and a rim. The skin is a little warm in the shadows, the eye
-  has a sharp highlight. Hair, brows and lashes are cut out where their texture is transparent.
-- **The blend**: the surface rises with the gauge, first tinted with the hologram's colour, then in its true
-  colours; the points fade as much; the halo, the scanlines, the flicker, the band and the plinth fade
-  away. A depth pass of the surfaces precedes their colour: translucent, the face shows only its nearest
-  layer, not the inside of the skull. The cut neck fades out instead of ending in a jagged edge.
-- **The mouth**: ARKit's `mouthClose` closes the lips over an open jaw, and beyond `jawOpen` they pass
-  through each other (a bump under the nose on "p", "b" and "m", invisible as points). The animator's says
-  how closed the lips are: `MeshHead` translates it by multiplying it by the jaw's opening. And a mouth at
-  rest is closed: the few hundredths of jaw that breathing adds no longer part the lips.
-- **The limits, said plainly**: 100 % means MakeHuman's level, a game character convincing from a distance,
-  not a filmed person. In close-up, the uncanny valley lurks: slightly doll-like eyes, smooth skin, brows
-  drawn as strokes. The hologram forgives lip sync without phonemes, the real face less so: the gauge lets
-  everyone choose. Photorealism would need MetaHuman (not redistributable) or a model that animates a photo
-  (heavy, and too close to a deepfake): out of scope.
+- **The blend**: towards 0 %, the portrait's light in the hologram's colour, a little see-through; towards
+  100 %, its true colours. The halo, the scanlines, the flicker, the band and the plinth fade as it rises.
+- **The point head** has no photograph: it ignores the gauge.
 
 `Visage --render … --realism <0-100>` films at a given level, or sliding the gauge (`--realism 0-100`);
-`--snapshot` adds the sheet of the ten faces at 100 % (`faces-real.png`).
+`--snapshot` adds the sheet of the faces at 0 % and at 100 % (`faces.png`, `faces-real.png`).
 
 ## 9. Window and settings
 
@@ -612,8 +559,8 @@ Two adaptations of the repository, at lot 1:
   running it. Visage is much bigger than Awake or Siphon. The rule evolves: each utility stays readable and
   free of third-party packages, and Visage documents its modules so that it can be read piece by piece.
 - **The weight**: `macos-utils` weighed about 1.7 MB on 2026-11-26, and every clone carries every utility.
-  The 10 faces are therefore limited to 3 MB each for the mesh. They are rebuilt only when needed, because
-  every rebuild adds to the history. The `.gitignore` leaves out Visage's `build/`.
+  The faces are therefore kept small: a portrait under 8 MB (a test checks it), about 5 MB. They are rebuilt
+  only when needed, because every rebuild adds to the history. The `.gitignore` leaves out Visage's `build/`.
 
 ### 10.2 The code
 
@@ -635,16 +582,16 @@ Sources/
   AudioSource/     process discovery, Core Audio tap, ring buffer, delayed playback
   VoiceAnalysis/   frames, energy, F0, LPC and formants, fricatives, closures, normalisation
   FaceAnimation/   mapping to ARKit, anticipation, springs, prosody, states, gaze
-  HoloRenderer/    glTF loader, morphing, the hologram's layers and shaders, halo, parallax
+  HoloRenderer/    the portraits and the point head, the hologram's layers and shaders, halo, parallax
   Shared/          host clock, the brand's geometry, what Visage shares with Claude Code's voice
   SpokenReply/     Claude Code's voice: the 🔊 line, the hooks' input, the choice of a voice
   VisageVoice/     visage-voice, Claude Code's voice (Contents/Helpers), and its embedded Info.plist
 Resources/
-  Faces/           the 10 faces (.glb and textures), built by tools/faces
+  Faces/           the portraits (one folder each) and faces.json, made by tools/portraits
   en.lproj/, fr.lproj/
 Tests/             one folder per module, and TestRunner.swift, the tests' entry point
 claude-code/       Claude Code's plugin: its hooks and bin/visage-hook (§ 4.4)
-tools/faces/       the Blender chain (§ 8.1)
+tools/portraits/   the portraits' chain (§ 8.1)
 tools/doc-images.sh  the pictures of data/doc/VISAGE.md, made with --snapshot and --render
 brand/             the brand kit (kit/) and the files it writes: logos, animations, icon
 pilot/             the pilot (lot 0)
@@ -694,9 +641,10 @@ the same gate.
 - **Analysis**: on synthetic signals (vowels synthesised with known formants, fricative noises, silences
   and bursts). F1, F2, F0 and the detection of closures are checked.
 - **Animation**: mapping and springs, deterministically, with a fixed seed.
-- **Faces and glTF loader**: each `.glb` of `Resources/Faces` holds its parts and the 52 ARKit names, weighs
-  under 3 MB and gives fewer than 40,000 points; its occluding triangles point to points that exist;
-  `jawOpen` lowers the jaw without touching the forehead, the gaze turns the eyes only.
+- **Portraits**: each portrait of `Resources/Faces` loads, with its 26 expressions, its matte and its 35
+  flows, under 8 MB; a mouth at rest shows the closed expression, speaking opens it and a round vowel rounds
+  it; every frame's weights add up to one; the face turns towards the viewer with the 3D head's signs; the
+  lids; the portrait fills the window's height.
 - **Ring buffer**: concurrently, producer against consumer.
 - **File mode**: Visage reads an audio file instead of an app. It serves tuning without an AI, demos, and
   **offline video rendering** (`.mov` through AVAssetWriter), to compare two versions frame by frame. It
@@ -725,8 +673,8 @@ the same gate.
 | R3 | **Safe muting**: the AI's sound must come back if Visage stops. | Criterion 6, blocking. Private tap; measured at the microphone by the pilot (tests 2 and 3). |
 | R4 | **Analysis without a model** not good enough in French. | V2 in Core ML (§ 6.2). |
 | R5 | **Voice mode in beta** at Claude (French too): the voice may change. | Visage follows only the sound: automatic normalisation learns the voice again. |
-| R6 | **MakeHuman's realism** too thin in close-up. | Subdivision, normal maps, careful eyes; the hologram and the parallax carry the rest. Judged on the blind test. |
-| R7 | **The faces' weight**: every clone of `macos-utils` carries them. | Under 3 MB per `.glb` (sparse targets) and 2.5 MB of textures per face, checked by a test, about 30 MB for the ten, accepted for the realism gauge; rebuilt only when needed. |
+| R6 | **The faces' realism**: MakeHuman's heads stayed game characters. | Lifted on 2026-11-28: portraits animated from a still (§ 8.1). Judged on the blind test. |
+| R7 | **The faces' weight**: every clone of `macos-utils` carries them. | About 5 MB a portrait, under 8 MB checked by a test; rebuilt only when needed. In memory, about 140 MB of GPU per portrait: two at once pass criterion 5's 250 MB; compressed textures (ASTC) if it matters. |
 
 ## 13. Lots
 
@@ -737,7 +685,7 @@ the same gate.
 | **2 — Analysis** | § 6.1, file mode, tests on synthetic signals. | The analysis curves are right on the excerpts. |
 | **3 — Rendering** | glTF loader, morphing, the hologram's eight layers, the window modes, sync to the display. | A hologram head at 60 frames a second. |
 | **4 — Animation** | All of § 7. | Criteria 1 to 3. |
-| **5 — Faces** | Blender chain, 10 presets, 10 `.glb`, choice grid, live change. | The 10 faces, tests green, R6 judged. |
+| **5 — Faces** | Blender chain, 10 presets, 10 `.glb`, choice grid, live change; then (2026-11-28) the portraits. | The faces, tests green, R6 judged. |
 | **6 — Finish** | Camera (gaze and parallax), complete settings, translation; robustness (sleep, change of audio output, AI app relaunched). | The six criteria of § 11.3 passed. |
 | **7 — Release** | `data/doc/VISAGE.md` in English, with pictures made by the file mode; a row in the README table of `macos-utils`, and its requirements. | The gift is online. |
 | Option | Phonemes in Core ML (V2); a phone as a remote screen (hologram pyramid); other apps. | — |
@@ -765,6 +713,8 @@ the same gate.
 - **Lot 7** under way: `data/doc/VISAGE.md` and the README, the release archive (`data/sources/release.sh visage`).
 - **Claude Code** (2026-11-27): its plugin, its voice and its card (§ 4.4).
 - **Siri** (2026-11-27): its card, shown from the settings, its voice passed through (§ 4.5).
+- **Portraits** (2026-11-28): the MakeHuman heads replaced by two portraits animated from a still, Nova and
+  Iris (§ 8.1).
 
 ## 14. Out of scope
 
@@ -784,8 +734,11 @@ the same gate.
 - [MacRumors — Claude's voice mode moves to Opus and Sonnet](https://www.macrumors.com/2026/07/24/claude-voice-mode-opus-sonnet-model-support/)
 - [OpenAI — ChatGPT for desktop, release notes](https://help.openai.com/en/articles/9703738-desktop-app-release-notes)
 - [Neowin — ChatGPT Voice on the desktop apps](https://www.neowin.net/news/chatgpt-voice-experience-gets-a-massive-upgrade-on-desktop/)
+- [LivePortrait](https://github.com/KwaiVGI/LivePortrait): portrait animation, MIT; its weights on
+  [Hugging Face](https://huggingface.co/KlingTeam/LivePortrait).
+- [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN): image enlargement, BSD-3.
 - [MakeHuman — licence](https://static.makehumancommunity.org/about/license.html): CC0 assets, MPFB's code
-  under GPL.
+  under GPL (the faces until 2026-11-28).
 - [MPFB 2.0.16 — release notes](https://static.makehumancommunity.org/mpfb/releases/release_2016.html):
   the ARKit shapes of the faceunits01 pack.
 - [MPFB on Blender's extensions platform](https://extensions.blender.org/add-ons/mpfb/)
