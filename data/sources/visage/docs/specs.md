@@ -389,16 +389,17 @@ tools/portraits/
                        and the whole portrait turned over a grid of poses (yaw −15° to 15° by 5°, pitch −6°
                        to 6° by 3°)
   package.py           the expressions enlarged again and pasted back, the matte, the flows, the index
-  hologram.py          the hologram's lines (the photograph's edges where the landmarks put the eyes, brows,
-                       nose and lips; the face's contour; the silhouette; the hair's main strands), and the
-                       expressions' flows that move them (§ 8.3)
+  hologram.py          the expressions' flows to the face at rest; the features' lines (the photograph's edges
+                       where the landmarks put the eyes, the brows and the lips); the relief, from Depth
+                       Anything V2 Small's depth of the portrait (§ 8.3)
   make.sh              all of it, into Resources/Faces/<id>
 Resources/Faces/       the portraits, committed (faces.json lists them: id, name, gender)
 ```
 
 The models live outside the repository, in `~/.cache/visage-lab` (about 1.7 GB, deletable once the faces are
 made): LivePortrait's code and human weights (MIT; its InsightFace detector is for non-commercial use, which
-a free tool run at home is), Real-ESRGAN's x4plus weights (BSD-3), and a Python 3.12 environment for them.
+a free tool run at home is), Real-ESRGAN's x4plus weights (BSD-3), Depth Anything V2 Small's code and weights
+(Apache-2.0), and a Python 3.12 environment for them.
 `make.sh`'s header lists what to fetch and from where.
 
 **What a portrait holds** (`Resources/Faces/<id>/`, 5 to 6 MB):
@@ -409,9 +410,10 @@ a free tool run at home is), Real-ESRGAN's x4plus weights (BSD-3), and a Python 
   (64 × 53, half floats), measured by optical flow between the model's turned and frontal portraits;
 - `features.png`, the hologram's lines: for each point of the portrait, the way to the nearest line and that
   line's strength (half the portrait's size);
-- `expressions.bin`: for each expression, where each of its points lies on the face at rest (96 × 80, half
-  floats), measured within the face only (each expression was enlarged on its own, and the hair's grain
-  differs from one to the next);
+- `expressions.bin`: for each expression, where each of its points lies on the face at rest (half floats, a
+  value every 6 pixels, smoothed), over the moving face only: each expression was enlarged on its own, and
+  the hair's grain differs from one to the next;
+- `relief.png`, the surface's normals (half the portrait's size);
 - `portrait.json`: the grids, the eyes' band, the head's box (hair to chin), the flows' sizes.
 
 **How a frame is drawn** (`PortraitHead`, § 8.2): the mouth's state (`jawOpen` for the opening,
@@ -422,11 +424,13 @@ never two poses laid over each other: laid over, they showed the eyes twice. The
 the neck. The model counts its angles the other way round from Visage, on both axes: `PortraitHead.angles`
 converts them, and a test pins the signs.
 
-**The mouth's pace.** The mouth's state is eased before it picks the expressions (`PortraitHead.ease`). The
-animator's jaw follows the voice within a few hundredths of a second, which a 3D head's lips can; on a
-photograph, every jump from one expression to the next showed, and the mouth chattered (2026-11-28). It opens
-in about 90 ms, closes in 140 and rounds in 160: about six changes of direction a second, the syllables',
-instead of eleven, for a fifth less opening at the widest.
+**One shape, never two mouths.** A frame mixes four expressions (and the lids' images), and a plain mix of
+their pictures showed two mouths at once whenever it went from one to the next: the mouth seemed to blink
+(2026-11-28). Each expression's flow says where each of its points lies on the face at rest
+(`expressions.bin`): the frame moves the face at rest by the flows mixed as the expressions' weights, and
+brings each expression onto that one shape before mixing their colours. Between two openings, the lips slide
+from one to the other. The mouth keeps the animator's own pace, as the 3D heads did: eased on top of it,
+it lagged behind the voice.
 
 **The mouth's shapes.** The model's own controls open the mouth (its lip ratio) and narrow it (its pursing),
 but never round it: the first portraits never said "o". The shapes are taken from people speaking
@@ -487,13 +491,15 @@ is 60 frames a second (120 on a ProMotion display) while it speaks, 30 at rest.
 A "Realism" slider in the settings, under the grid of faces: from 0 %, the hologram, to 100 %, the
 photograph. 80 % at first launch.
 
-- **The hologram**: a few points of light, well chosen, as the heads' were. The first portraits' points, one
-  per cell of a fine grid, filled the face: too many (2026-11-28). Most points now follow the face's lines
-  (`features.png`): on a fine grid (190 per height of the portrait, about 5 pixels apart), a cell that a line
-  crosses lays its point on that line, so that each line shows dotted, evenly. A few more, one cell in five
-  of a coarser grid (90 per height), are scattered over the face, brighter where it is lit. The lines are
-  drawn once from the face at rest and move with the mouth and the lids by the expressions' flows; inside an
-  open mouth, where the face at rest would be stretched, no point shows.
+- **The hologram**: points of light, lit as the 3D heads' were. The first portraits' points filled the face
+  evenly, then a line drawing showed it flat (2026-11-28); the heads' points read as a face because the
+  light caught them where the surface turns away. The portrait's relief (`relief.png`) does the same: on a
+  grid laid on the face at rest (130 per height of the portrait), more points, bigger and brighter, where
+  the surface turns away (the contours, the nose's sides, the eyes' hollows, the lips, the strands), few
+  and dim where it faces the viewer. The eyes, the brows and the lips, which a relief hardly shows, are
+  dotted along their lines (`features.png`, 190 per height). The points ride on the very shape the
+  photograph shows (§ 8.1), so that the two never part between 0 % and 100 %; inside an open mouth, where the
+  face at rest would be stretched, none shows.
 - **The blend**: the points fade as the photograph rises, in the hologram's colour first, then in its own; the
   halo, the scanlines, the flicker, the band and the plinth fade likewise.
 - **The point head** has no photograph: it ignores the gauge.

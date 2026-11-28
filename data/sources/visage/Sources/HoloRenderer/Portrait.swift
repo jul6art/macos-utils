@@ -31,12 +31,15 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
         public let head: [Float]
         /// The expressions' names, as their files.
         public let expressions: [String]
-        /// The size of the expressions' flows (spec, § 8.3), width then height.
+        /// The size of the expressions' flows (spec, § 8.1), width then height, and where they lie: x0, y0, x1,
+        /// y1, 0 to 1 of the portrait (the moving face only).
         public let expressionFlowSize: [Int]
+        public let expressionFlowBox: [Float]
 
         public init(
             size: [Int], patch: [Int], open: [Float], round: [Float], yaw: [Float], pitch: [Float], flowSize: [Int],
-            eyes: [Float], head: [Float], expressions: [String], expressionFlowSize: [Int]
+            eyes: [Float], head: [Float], expressions: [String], expressionFlowSize: [Int],
+            expressionFlowBox: [Float]
         ) {
             self.size = size
             self.patch = patch
@@ -49,6 +52,7 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
             self.head = head
             self.expressions = expressions
             self.expressionFlowSize = expressionFlowSize
+            self.expressionFlowBox = expressionFlowBox
         }
     }
 
@@ -80,9 +84,11 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
     let flows: MTLTexture
     /// The lines the hologram's points follow (spec, § 8.3): the way to the nearest, and its strength.
     let features: MTLTexture
-    /// One layer per expression, as `flows`: where each point of the expression lies on the face at rest, so
-    /// that the lines move with the mouth and the lids.
+    /// One layer per expression, as `flows`: where each point of the expression lies on the face at rest. A
+    /// frame brings the expressions it mixes onto one shape before mixing them, and the points ride on it.
     let moves: MTLTexture
+    /// The surface's normals (spec, § 8.3): the hologram's points light up where it turns away.
+    let relief: MTLTexture
 
     public var pointCount: Int { 0 }
     public var normals: [SIMD4<Float>] { [] }
@@ -110,6 +116,7 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
         expressions = try index.expressions.map { try image("\($0).jpg") }
         matte = try image("matte.png")
         features = try image("features.png")
+        relief = try image("relief.png")
 
         flows = try Self.flows(
             directory.appending(path: "flows.bin"), size: index.flowSize, layers: index.yaw.count * index.pitch.count,
@@ -187,14 +194,10 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
         return (lower, lower + 1, span > 0 ? (clamped - grid[lower]) / span : 0)
     }
 
-    /// What the library shows for `pose`, its head turned towards `viewer`; the mouth's openness and roundness
-    /// as given (eased by `ease`), or the pose's own.
-    public static func frame(
-        _ index: Index, pose: FacePose, viewer: SIMD2<Float>, mouth: SIMD2<Float>? = nil
-    ) -> Frame {
-        let state = mouth ?? SIMD2(openness(pose), roundness(pose))
-        let open = bracket(index.open, state.x)
-        let round = bracket(index.round, state.y)
+    /// What the library shows for `pose`, its head turned towards `viewer`.
+    public static func frame(_ index: Index, pose: FacePose, viewer: SIMD2<Float>) -> Frame {
+        let open = bracket(index.open, openness(pose))
+        let round = bracket(index.round, roundness(pose))
         func expression(_ o: Int, _ r: Int) -> Int { index.expressions.firstIndex(of: "o\(o)r\(r)") ?? 0 }
         let mouth = [
             Pick(index: expression(open.lower, round.lower), weight: (1 - open.t) * (1 - round.t)),
@@ -213,19 +216,6 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
             Pick(index: y.upper * columns + p.upper, weight: y.t * p.t),
         ]
         return Frame(mouth: mouth, lid: lid(pose), poses: poses, roll: pose.head.z)
-    }
-
-    /// The mouth's openness and roundness, eased towards the pose's (spec, § 8.1): the animator's jaw follows
-    /// the voice in a few hundredths of a second, as a 3D head's lips can; on a photograph, every jump from one
-    /// shape to the next showed, the mouth chattering. It opens in about 90 ms and closes in 140; its roundness
-    /// takes about 160 ms. `dt` in seconds; nil `previous`, the first frame: the target itself.
-    public static func ease(_ previous: SIMD2<Float>?, towards target: SIMD2<Float>, dt: Float) -> SIMD2<Float> {
-        guard let previous else { return target }
-        func follow(_ value: Float, _ goal: Float, rise: Float, fall: Float) -> Float {
-            value + (goal - value) * (1 - exp(-max(dt, 0) / (goal > value ? rise : fall)))
-        }
-        return SIMD2(
-            follow(previous.x, target.x, rise: 0.09, fall: 0.14), follow(previous.y, target.y, rise: 0.16, fall: 0.16))
     }
 
     /// The images a lid shows: half shut, then shut.
