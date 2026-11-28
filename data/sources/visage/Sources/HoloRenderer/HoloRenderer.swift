@@ -276,9 +276,9 @@ public final class HoloRenderer: @unchecked Sendable {
         var opacity: Float
         var glow: Float
         var aspect: Float
-        var pad0: Float = 0
-        var pad1: Float = 0
-        var pad2: Float = 0
+        var density: Float
+        var time: Float
+        var pad: Float = 0
     }
 
     /// A portrait into the light buffer (spec, § 8.1): its expression and pose for `pose`, turned towards the
@@ -305,7 +305,8 @@ public final class HoloRenderer: @unchecked Sendable {
             mouth: vector(frame.mouth) { $0.weight }, poseWeights: vector(frame.poses) { $0.weight },
             poseLayers: vector(frame.poses) { Float($0.index) }, colour: uniforms.colour,
             roll: SIMD4(cos(frame.roll), sin(frame.roll), 0.5, 0.8), lid: frame.lid, realism: settings.realism,
-            opacity: opacity, glow: uniforms.glow, aspect: size.x / size.y)
+            opacity: opacity, glow: uniforms.glow, aspect: size.x / size.y, density: Self.portraitDensity,
+            time: uniforms.time)
         encoder.setRenderPipelineState(portraitPipeline)
         encoder.setFragmentBytes(&portraitUniforms, length: MemoryLayout<PortraitUniforms>.stride, index: 0)
         encoder.setFragmentTexture(portrait.base, index: 0)
@@ -318,6 +319,10 @@ public final class HoloRenderer: @unchecked Sendable {
         encoder.setFragmentTexture(portrait.flows, index: 8)
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
     }
+
+    /// A portrait's points towards the hologram, per height of the portrait: about eight pixels apart on a
+    /// 1,008-pixel portrait.
+    static let portraitDensity: Float = 125
 
     /// The frame's 0...1 to the portrait's (scale, offset): the head, hair included, at most 62 % of the frame's
     /// height and 80 % of its width, its top 12 % below the frame's, centred across. The portrait's own edges fade
