@@ -118,10 +118,13 @@ enum Snapshots {
         return failures == 0 ? 0 : 1
     }
 
-    /// The faces side by side, at rest on charbon, five to a row: to compare them at a glance.
+    /// The faces side by side, at rest on charbon, up to five to a row, the sheet 1,440 pixels wide or more:
+    /// to compare them at a glance.
     private static func writeFaceSheet(to url: URL, realism: Float) -> Bool {
         let faces = FaceLibrary.faces
-        let (width, height, columns) = (320, 400, 5)
+        let columns = min(max(faces.count, 1), 5)
+        let width = max(320, 1440 / columns)
+        let height = width * 5 / 4
         let rows = (faces.count + columns - 1) / columns
         guard let renderer = HoloRenderer(),
             let sheet = CGContext(

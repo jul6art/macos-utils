@@ -129,7 +129,7 @@ cp "${OUT}/${HELPER}" "${APP_DIR}/Contents/Helpers/${HELPER}";
 cp "${SRC_DIR}/Info.plist" "${APP_DIR}/Contents/Info.plist";
 printf 'APPL????' > "${APP_DIR}/Contents/PkgInfo";
 cp -R "${SRC_DIR}"/Resources/*.lproj "${APP_DIR}/Contents/Resources/";
-# The faces, built by tools/faces: one .glb each, and their list.
+# The faces, made by tools/portraits: one folder per portrait, and their list.
 cp -R "${SRC_DIR}/Resources/Faces" "${APP_DIR}/Contents/Resources/Faces";
 
 echo "==> Icon";

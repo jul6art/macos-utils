@@ -151,7 +151,7 @@ struct RealismSlider: View {
             } maximumValueLabel: {
                 Text("Real")
             }
-            Text("From light alone to skin and eyes: the hologram fades as the face becomes real.")
+            Text("From the hologram's light to the photograph: the hologram fades as the face becomes real.")
                 .font(.caption).foregroundStyle(Palette.cendreClaire)
         }
     }
