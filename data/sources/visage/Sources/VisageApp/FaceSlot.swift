@@ -61,7 +61,7 @@ final class FaceSlot: Identifiable {
     }
     /// A night behind the face, in either window mode (spec, § 9.4): on a pale or busy desktop, the
     /// hologram's fine light was lost.
-    var backdrop: Bool {
+    var backdrop: Backdrop {
         didSet { changed() }
     }
     /// Whether the face is on screen: the next launch puts it back as it was left.
@@ -113,7 +113,9 @@ final class FaceSlot: Identifiable {
         glitches = settings[Key.glitches] as? Bool ?? true
         windowMode = WindowMode(rawValue: settings[Key.windowMode] as? String ?? "") ?? .floating
         faceShown = settings[Key.faceShown] as? Bool ?? true
-        backdrop = settings[Key.backdrop] as? Bool ?? false
+        // Saved as a yes or no by the first version: yes was the neon night.
+        let saved = settings[Key.backdrop]
+        backdrop = Backdrop(rawValue: saved as? Int ?? ((saved as? Bool) == true ? 1 : 0)) ?? .none
     }
 
     /// What is saved of it, in `faces`; Claude Code's voice reads `source` and `face` there.
@@ -122,7 +124,7 @@ final class FaceSlot: Identifiable {
             Key.id: id, Key.face: faceID, Key.realism: realism, Key.faceScale: faceScale,
             Key.holoColour: holoColour.rawValue, Key.halo: halo, Key.scanlines: scanlines, Key.projector: projector,
             Key.glitches: glitches, Key.windowMode: windowMode.rawValue, Key.faceShown: faceShown,
-            Key.backdrop: backdrop,
+            Key.backdrop: backdrop.rawValue,
         ]
         if let source { settings[Key.source] = source }
         return settings
@@ -158,6 +160,26 @@ final class FaceSlot: Identifiable {
             guard id == faceID else { return }
             driver.renderer?.fade(to: head)
             if model?.selected === self { model?.previewDriver.renderer?.fade(to: head) }
+        }
+    }
+}
+
+/// The nights behind a face (spec, § 9.4), drawn by the shader: their numbers are its.
+enum Backdrop: Int, CaseIterable, Identifiable {
+    case none = 0
+    case neonNight, amberHaze, blueRain, pinkNeon, towers, studio
+
+    var id: Int { rawValue }
+
+    var title: String {
+        switch self {
+        case .none: String(localized: "None")
+        case .neonNight: String(localized: "Neon night")
+        case .amberHaze: String(localized: "Amber haze")
+        case .blueRain: String(localized: "Blue rain")
+        case .pinkNeon: String(localized: "Pink neon")
+        case .towers: String(localized: "Towers")
+        case .studio: String(localized: "Studio")
         }
     }
 }

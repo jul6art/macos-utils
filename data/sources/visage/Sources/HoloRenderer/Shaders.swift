@@ -137,40 +137,99 @@ enum HoloShaders {
         static float hash(float n) { return fract(sin(n) * 43758.5453); }
         static float hash2(float2 p) { return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
 
-        // The night behind the face (§ 9.4): its own, in the spirit of a rainy city seen from high up, never a
-        // picture of one. Dark enough for the hologram to stand out: a deep petrol blue, an amber haze low down,
-        // far lights blurred by distance, a fine rain. Drawn in the screen's coordinates (q, in screen heights,
-        // y up): two faces side by side share one night.
-        static float3 night(float2 q, float aspectOfScreen, float time) {
-            float3 colour = mix(float3(0.05, 0.1, 0.13), float3(0.01, 0.014, 0.024), saturate(q.y));
-            // The haze, warm where the city glows, cooler above.
-            colour += float3(0.62, 0.27, 0.07) * 0.26 * exp(-pow((q.y - 0.1) / 0.24, 2.0));
-            colour += float3(0.06, 0.22, 0.27) * 0.1 * exp(-pow((q.y - 0.55) / 0.3, 2.0));
-            // Far lights: three depths of soft discs, denser towards the city below.
+        // The nights behind the face (§ 9.4): their own, in the spirit of a city seen from high up at night,
+        // never a picture of one. Dark enough for the hologram to stand out. Drawn in the screen's coordinates
+        // (q, in screen heights, y up): two faces side by side share one night.
+        struct Night {
+            float3 top; float3 bottom;                // the sky, from the top of the screen to its foot
+            float3 haze; float hazeY; float hazeWidth;  // the glow of the city, low down
+            float3 haze2;                             // a second, cooler veil higher up
+            float lights; float lightsGain;           // how many far lights, how bright
+            float3 tintA; float3 tintB; float3 tintC;  // their colours, most to least frequent
+            float rain; float towers;                 // the rain's strength; towers of lit windows
+        };
+
+        static Night nightStyle(int style) {
+            Night n;
+            n.lights = 0.0; n.lightsGain = 0.0; n.rain = 0.0; n.towers = 0.0; n.haze2 = float3(0.0);
+            n.tintA = float3(1.0, 0.62, 0.28); n.tintB = float3(0.35, 0.85, 0.95); n.tintC = float3(0.95, 0.4, 0.62);
+            if (style == 2) {  // Amber haze: a city drowned in a warm dust, a few lamps through it.
+                n.top = float3(0.04, 0.018, 0.008); n.bottom = float3(0.17, 0.07, 0.02);
+                n.haze = float3(0.9, 0.42, 0.1) * 0.34; n.hazeY = 0.18; n.hazeWidth = 0.34;
+                n.lights = 0.3; n.lightsGain = 0.12; n.tintB = float3(1.0, 0.8, 0.5); n.tintC = float3(1.0, 0.5, 0.2);
+            } else if (style == 3) {  // Blue rain: cold, wet, a heavier rain.
+                n.top = float3(0.012, 0.02, 0.04); n.bottom = float3(0.03, 0.07, 0.11);
+                n.haze = float3(0.2, 0.45, 0.62) * 0.14; n.hazeY = 0.14; n.hazeWidth = 0.3;
+                n.lights = 0.6; n.lightsGain = 0.22; n.tintA = float3(0.45, 0.85, 1.0); n.tintB = float3(0.9, 0.95, 1.0);
+                n.tintC = float3(1.0, 0.6, 0.3); n.rain = 0.16;
+            } else if (style == 4) {  // Pink neon: magenta and cyan signs blurred by the night.
+                n.top = float3(0.016, 0.006, 0.024); n.bottom = float3(0.06, 0.02, 0.08);
+                n.haze = float3(0.75, 0.15, 0.52) * 0.24; n.hazeY = 0.12; n.hazeWidth = 0.26;
+                n.haze2 = float3(0.1, 0.42, 0.52) * 0.09;
+                n.lights = 0.75; n.lightsGain = 0.24; n.tintA = float3(1.0, 0.35, 0.7); n.tintB = float3(0.35, 0.9, 1.0);
+                n.tintC = float3(0.75, 0.5, 1.0); n.rain = 0.04;
+            } else if (style == 5) {  // Towers: the windows of far buildings, lit here and there.
+                n.top = float3(0.008, 0.012, 0.024); n.bottom = float3(0.03, 0.05, 0.08);
+                n.haze = float3(0.62, 0.3, 0.1) * 0.16; n.hazeY = 0.06; n.hazeWidth = 0.22;
+                n.lights = 0.25; n.lightsGain = 0.12; n.towers = 1.0; n.rain = 0.03;
+            } else if (style == 6) {  // Studio: a dark, warm grey, nothing but a soft light from below.
+                n.top = float3(0.016, 0.015, 0.014); n.bottom = float3(0.07, 0.06, 0.052);
+                n.haze = float3(0.5, 0.4, 0.3) * 0.08; n.hazeY = 0.0; n.hazeWidth = 0.45;
+            } else {  // 1, Neon night: a deep petrol blue, an amber haze, far lights, a fine rain.
+                n.top = float3(0.01, 0.014, 0.024); n.bottom = float3(0.05, 0.1, 0.13);
+                n.haze = float3(0.62, 0.27, 0.07) * 0.26; n.hazeY = 0.1; n.hazeWidth = 0.24;
+                n.haze2 = float3(0.06, 0.22, 0.27) * 0.1;
+                n.lights = 0.5; n.lightsGain = 0.16; n.rain = 0.06;
+            }
+            return n;
+        }
+
+        static float3 night(float2 q, float aspectOfScreen, float time, int style) {
+            Night n = nightStyle(style);
+            float3 colour = mix(n.bottom, n.top, saturate(q.y));
+            colour += n.haze * exp(-pow((q.y - n.hazeY) / n.hazeWidth, 2.0));
+            colour += n.haze2 * exp(-pow((q.y - 0.55) / 0.3, 2.0));
+            // Towers: columns of windows, lower and higher, a few lit, warm or cold.
+            if (n.towers > 0.0) {
+                float column = floor(q.x * 11.0);
+                float height = 0.18 + 0.42 * hash(column * 4.1);
+                if (q.y < height && hash(column * 2.3) > 0.25) {
+                    float2 w = float2(q.x * 11.0 * 9.0, q.y * 70.0);
+                    float2 cell = floor(w);
+                    float lit = step(0.72, hash2(cell + column * 13.0));
+                    float2 f = fract(w);
+                    float pane = step(0.2, f.x) * step(f.x, 0.8) * step(0.25, f.y) * step(f.y, 0.75);
+                    float3 tint = hash2(cell + 2.0) < 0.7 ? float3(1.0, 0.72, 0.4) : float3(0.6, 0.85, 1.0);
+                    colour = colour * 0.55 + tint * lit * pane * 0.16 * (1.0 - q.y / height * 0.5);
+                }
+            }
+            // Far lights: three depths of soft discs, denser low down.
             for (int layer = 0; layer < 3; layer++) {
                 float cells = 9.0 + 7.0 * float(layer);
                 float2 g = q * cells + float2(float(layer) * 17.3, 0.0);
                 float2 cell = floor(g);
                 float pick = hash2(cell + float(layer) * 31.7);
                 float lowness = saturate(1.0 - q.y * 1.4);
-                if (pick < 0.16 + 0.34 * lowness) {
+                if (pick < n.lights * (0.32 + 0.68 * lowness)) {
                     float2 centre = cell + 0.25 + 0.5 * float2(hash2(cell + 3.1), hash2(cell + 7.7));
                     float d = length(g - centre);
                     float size = 0.08 + 0.2 * hash2(cell + 11.0) * (1.0 - 0.25 * float(layer));
                     float glow = exp(-pow(d / size, 2.0)) * (0.35 + 0.65 * hash2(cell + 5.0));
                     float hue = hash2(cell + 13.0);
-                    float3 tint = hue < 0.55 ? float3(1.0, 0.62, 0.28) : (hue < 0.85 ? float3(0.35, 0.85, 0.95)
-                        : float3(0.95, 0.4, 0.62));
+                    float3 tint = hue < 0.55 ? n.tintA : (hue < 0.85 ? n.tintB : n.tintC);
                     float twinkle = 0.85 + 0.15 * sin(time * (0.6 + hue) + pick * 40.0);
-                    colour += tint * glow * twinkle * (0.16 + 0.14 * lowness) / (1.0 + 0.6 * float(layer));
+                    colour += tint * glow * twinkle * n.lightsGain * (0.55 + 0.45 * lowness) / (1.0 + 0.6 * float(layer));
                 }
             }
-            // Rain: fine streaks falling slowly, barely there.
-            float column = floor(q.x * 260.0);
-            float speed = 0.35 + 0.4 * hash(column);
-            float drop = fract(q.y * 1.6 + time * speed + hash(column * 3.7));
-            float streak = smoothstep(0.0, 0.02, drop) * smoothstep(0.12, 0.02, drop) * step(0.82, hash(column * 9.1));
-            colour += float3(0.4, 0.55, 0.62) * streak * 0.06;
+            // Rain: fine streaks falling slowly.
+            if (n.rain > 0.0) {
+                float column = floor(q.x * 260.0);
+                float speed = 0.35 + 0.4 * hash(column);
+                float drop = fract(q.y * 1.6 + time * speed + hash(column * 3.7));
+                float streak = smoothstep(0.0, 0.02, drop) * smoothstep(0.12, 0.02, drop)
+                    * step(0.92 - n.rain, hash(column * 9.1));
+                colour += float3(0.4, 0.55, 0.62) * streak * n.rain;
+            }
             // Darker towards the screen's corners.
             float2 c = (q - float2(aspectOfScreen * 0.5, 0.5)) / float2(aspectOfScreen, 1.0);
             colour *= 1.0 - 0.55 * dot(c, c);
@@ -220,7 +279,8 @@ enum HoloShaders {
             if (u.backdrop > 0.5) {
                 float2 local = float2(in.position.x, u.viewport.y - in.position.y);
                 float2 q = (u.screen.xy + local) / u.screen.w;
-                return float4(col.rgb + night(q, u.screen.z / u.screen.w, u.time) * (1.0 - alpha), 1.0);
+                float3 behind = night(q, u.screen.z / u.screen.w, u.time, int(u.backdrop + 0.5));
+                return float4(col.rgb + behind * (1.0 - alpha), 1.0);
             }
             float3 rgb = col.rgb + u.background.rgb * u.background.a * (1.0 - alpha);
             return float4(rgb, alpha + u.background.a * (1.0 - alpha));

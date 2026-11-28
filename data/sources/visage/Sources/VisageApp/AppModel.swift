@@ -66,7 +66,7 @@ final class AppModel {
         set { selected.windowMode = newValue }
     }
     var faceShown: Bool { selected.faceShown }
-    var backdrop: Bool {
+    var backdrop: Backdrop {
         get { selected.backdrop }
         set { selected.backdrop = newValue }
     }

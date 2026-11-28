@@ -20,7 +20,7 @@ enum VideoRender {
 
     static func run(
         input: URL, output: URL, frames directory: URL?, face: String, realism: ClosedRange<Float>, mute: Bool,
-        backdrop: Bool = false
+        backdrop: Int = 0
     )
         -> Int32
     {
@@ -49,7 +49,7 @@ enum VideoRender {
     }
 
     private static func writeVideo(
-        analysis: AudioFileAnalysis.Result, renderer: HoloRenderer, realism: ClosedRange<Float>, backdrop: Bool,
+        analysis: AudioFileAnalysis.Result, renderer: HoloRenderer, realism: ClosedRange<Float>, backdrop: Int,
         to url: URL, frames directory: URL?
     ) throws {
         let writer = try AVAssetWriter(outputURL: url, fileType: .mov)

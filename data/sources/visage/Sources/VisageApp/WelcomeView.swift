@@ -118,12 +118,13 @@ struct WindowModeChoice: View {
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(model.windowMode == mode ? .isSelected : [])
             }
-            Toggle(
-                "A night behind the face", isOn: Binding(get: { model.backdrop }, set: { model.backdrop = $0 })
-            )
-            .toggleStyle(.switch)
+            Picker(
+                "A night behind the face", selection: Binding(get: { model.backdrop }, set: { model.backdrop = $0 })
+            ) {
+                ForEach(Backdrop.allCases) { Text($0.title).tag($0) }
+            }
             Text(
-                "A dark city night, rain and far lights, behind the hologram: its light shows on any desktop. Two faces side by side share one night."
+                "A dark city night behind the hologram: its light shows on any desktop. Two faces side by side share one night."
             )
             .font(.caption).foregroundStyle(Palette.cendreClaire)
             .fixedSize(horizontal: false, vertical: true)

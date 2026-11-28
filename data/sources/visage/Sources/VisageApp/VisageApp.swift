@@ -8,7 +8,7 @@ import SwiftUI
 ///   display (and without the screen recording permission);
 /// - `Visage --analyse <audio file> <frames.json>` runs the voice analysis on a file;
 /// - `Visage --render <audio file> <video.mov> [<frames directory>]` films the face speaking the file
-///   (`--face <id>`, `--realism <0-100>` or a range such as `0-100`, `--mute`, `--backdrop`).
+///   (`--face <id>`, `--realism <0-100>` or a range such as `0-100`, `--mute`, `--backdrop [1-6]`).
 @main
 enum VisageMain {
     @MainActor
@@ -34,7 +34,7 @@ enum VisageMain {
                     output: URL(fileURLWithPath: arguments[index + 2]), frames: frames,
                     face: face ?? FaceLibrary.faces.first?.id ?? FaceLibrary.points,
                     realism: realism, mute: arguments.contains("--mute"),
-                    backdrop: arguments.contains("--backdrop")))
+                    backdrop: arguments.contains("--backdrop") ? Int(value("--backdrop") ?? "") ?? 1 : 0))
         }
         if let index = arguments.firstIndex(of: "--analyse"), index + 2 < arguments.count {
             exit(

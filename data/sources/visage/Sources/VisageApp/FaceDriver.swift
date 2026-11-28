@@ -92,9 +92,9 @@ final class FaceDriver: NSObject, MTKViewDelegate {
         settings.projector = face.projector
         settings.glitches = face.glitches
         settings.viewer = viewer
-        settings.backdrop = face.backdrop
+        settings.backdrop = face.backdrop.rawValue
         // The night is drawn in the screen's coordinates: two faces side by side share one.
-        if face.backdrop, let window = view.window, let screen = window.screen {
+        if face.backdrop != .none, let window = view.window, let screen = window.screen {
             let scale = Float(screen.backingScaleFactor)
             let frame = window.convertToScreen(view.convert(view.bounds, to: nil))
             settings.screenOrigin =

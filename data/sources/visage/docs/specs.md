@@ -567,10 +567,13 @@ menu bar or the settings.
 
 - **Why**: on a pale desktop, or a busy wallpaper, the hologram's fine light was lost; the floating mode, the
   best one, became useless there.
-- **What**: an option per face, "A night behind the face", in either window mode: a dark city night in the
-  spirit of a rainy metropolis seen from high up, drawn by the shader and never copied from a picture: a deep
-  petrol blue, an amber haze low down, far lights blurred by distance that barely twinkle, a fine rain, darker
-  towards the screen's corners.
+- **What**: an option per face, "A night behind the face", in either window mode, among six, all drawn by the
+  shader and never copied from a picture: *Neon night* (a deep petrol blue, an amber haze low down, far
+  lights blurred by distance that barely twinkle, a fine rain), *Amber haze* (a city drowned in a warm dust),
+  *Blue rain* (cold, a heavier rain), *Pink neon* (magenta and cyan signs blurred by the night), *Towers* (the
+  windows of far buildings, lit here and there) and *Studio* (a dark warm grey, a soft light from below). All
+  darken towards the screen's corners. The first version, a single night, was saved as a yes or no: yes
+  reads as the neon night.
 - **One night for two faces**: it is drawn in the screen's coordinates, not the window's. Two faces side by
   side, each on half the screen (Rectangle's shortcuts, or by hand), share one continuous night.
 - **The head stays whole and centred**: it fills the window's height, or its width when the window is
