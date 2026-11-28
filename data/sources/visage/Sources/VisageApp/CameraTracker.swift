@@ -1,9 +1,11 @@
 import AVFoundation
+import FaceAnimation
 import QuartzCore
 import Vision
 
 /// The camera option (spec, § 7.1, point 7; § 8.2, point 7): where the person in front of the screen is,
-/// found by Vision ten times a second. Nothing is recorded: each image is read, then dropped.
+/// whether they smile, whether they wave, found by Vision ten times a second. Nothing is recorded: each
+/// image is read, then dropped.
 final class CameraTracker: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
     enum Access: Sendable {
         case allowed
@@ -14,9 +16,16 @@ final class CameraTracker: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     /// Where the person is, seen from the screen (`position(of:)`); nil while none is seen, after a second and
     /// a half.
     var position: SIMD2<Float>? { lock.withLock { latest } }
+    /// Whether they smile (`SmileReader`).
+    var smiling: Bool { lock.withLock { smile.smiling && latest != nil } }
+    /// When they last waved (`WaveReader`), on `CACurrentMediaTime`'s clock: each face answers each sign once.
+    var lastWave: CFTimeInterval { lock.withLock { waved } }
 
     private let lock = NSLock()
     private var latest: SIMD2<Float>?
+    private var smile = SmileReader()
+    private var wave = WaveReader()
+    private var waved: CFTimeInterval = 0
     private var lastSeen: CFTimeInterval = 0
     private var lastAnalysis: CFTimeInterval = 0
     private let session = AVCaptureSession()
@@ -33,7 +42,8 @@ final class CameraTracker: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         let session = session
         queue.sync {
             session.beginConfiguration()
-            session.sessionPreset = .low
+            // Big enough for the lips' corners and a hand's fingers, small enough to read ten times a second.
+            session.sessionPreset = .medium
             if session.canAddInput(input) { session.addInput(input) }
             if session.canAddOutput(output) { session.addOutput(output) }
             // The image as the camera sees it, never mirrored: macOS mirrored the built-in camera's frames on
@@ -64,18 +74,46 @@ final class CameraTracker: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
         let now = CACurrentMediaTime()
         guard now - lastAnalysis >= 0.1, let image = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         lastAnalysis = now
-        let request = VNDetectFaceRectanglesRequest()
-        try? VNImageRequestHandler(cvPixelBuffer: image, orientation: .up).perform([request])
-        let face = request.results?.max { $0.boundingBox.width < $1.boundingBox.width }
+        let faces = VNDetectFaceLandmarksRequest()
+        let hands = VNDetectHumanHandPoseRequest()
+        hands.maximumHandCount = 2
+        try? VNImageRequestHandler(cvPixelBuffer: image, orientation: .up).perform([faces, hands])
+        let face = faces.results?.max { $0.boundingBox.width < $1.boundingBox.width }
+        let mouth = face.flatMap { Self.mouth(of: $0) }
+        let raised =
+            face.map { face in (hands.results ?? []).contains { Self.isRaised($0, by: face.boundingBox) } } ?? false
         lock.withLock {
             if let face {
                 let found = Self.position(of: face.boundingBox)
                 latest = latest.map { $0 + (found - $0) * 0.5 } ?? found
                 lastSeen = now
+                if let mouth { _ = smile.read(width: mouth.width, lift: mouth.lift) }
+                if wave.read(raised: raised, time: now) { waved = now }
             } else if now - lastSeen > 1.5 {
                 latest = nil
             }
         }
+    }
+
+    /// The mouth's width over the face's, and how far its corners stand above the lips' middle, over the
+    /// face's height (`SmileReader`).
+    static func mouth(of face: VNFaceObservation) -> (width: Float, lift: Float)? {
+        guard let lips = face.landmarks?.outerLips?.normalizedPoints, lips.count >= 6 else { return nil }
+        guard let left = lips.min(by: { $0.x < $1.x }), let right = lips.max(by: { $0.x < $1.x }) else { return nil }
+        let middle = lips.reduce(0) { $0 + $1.y } / CGFloat(lips.count)
+        return (Float(right.x - left.x), Float((left.y + right.y) / 2 - middle))
+    }
+
+    /// An open hand raised to the face: its wrist above the chin, four fingertips or more seen, above the wrist.
+    static func isRaised(_ hand: VNHumanHandPoseObservation, by face: CGRect) -> Bool {
+        guard let points = try? hand.recognizedPoints(.all), let wrist = points[.wrist], wrist.confidence > 0.3
+        else { return false }
+        let tips: [VNHumanHandPoseObservation.JointName] = [.thumbTip, .indexTip, .middleTip, .ringTip, .littleTip]
+        let up = tips.filter { tip in
+            guard let point = points[tip], point.confidence > 0.3 else { return false }
+            return point.location.y > wrist.location.y
+        }
+        return wrist.location.y > face.minY && up.count >= 4
     }
 
     /// A face's box in the camera's image (Vision's: from 0 to 1, origin at the bottom left, never mirrored)

@@ -3,6 +3,7 @@ import AudioSource
 import FaceAnimation
 import HoloRenderer
 import MetalKit
+import QuartzCore
 import Shared
 import SwiftUI
 import VoiceAnalysis
@@ -19,6 +20,8 @@ final class FaceDriver: NSObject, MTKViewDelegate {
     private let slot: FaceSlot?
     private let preview: Bool
     private let voice = LiveVoice()
+    /// The person's last wave this face answered (`CameraTracker.lastWave`).
+    private var answeredWave = CACurrentMediaTime()
     private let animator = FaceAnimator(seed: UInt32(truncatingIfNeeded: Int(Date().timeIntervalSince1970)))
     private weak var attached: AudioCapture?
     private var lastDraw: CFTimeInterval = 0
@@ -79,6 +82,11 @@ final class FaceDriver: NSObject, MTKViewDelegate {
                 appListening: face.connection.appListening, personVoiced: heard)
         let seen = model.camera ? model.cameraTracker.position : nil
         animator.lookAt = seen
+        animator.viewerSmiles = model.camera && !preview && model.cameraTracker.smiling
+        if model.camera, !preview, model.cameraTracker.lastWave > answeredWave {
+            answeredWave = model.cameraTracker.lastWave
+            animator.greet()
+        }
         viewer += ((seen ?? .zero) - viewer) * Float(min(1, dt / 0.25))
         let pose = animator.update(dt: dt, voice: frame, moment: moment, heard: heard)
         // Full rate while it speaks, half otherwise (spec, § 7.2: economy).
