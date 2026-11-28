@@ -278,7 +278,6 @@ public final class HoloRenderer: @unchecked Sendable {
         var roll: SIMD4<Float>
         var mouthBox: SIMD4<Float>
         var inside: SIMD4<Float>
-        var ringsBox: SIMD4<Float>
         var lid: Float
         var realism: Float
         var opacity: Float
@@ -329,8 +328,7 @@ public final class HoloRenderer: @unchecked Sendable {
                 index.expressionFlowBox[3]), colour: uniforms.colour,
             roll: SIMD4(cos(frame.roll), sin(frame.roll), 0.5, 0.8),
             mouthBox: SIMD4(index.mouthBox[0], index.mouthBox[1], index.mouthBox[2], index.mouthBox[3]),
-            inside: SIMD4(frame.jaw, index.insideJaw, Float(index.expressions.count), 0),
-            ringsBox: SIMD4(index.ringsBox[0], index.ringsBox[1], index.ringsBox[2], index.ringsBox[3]), lid: frame.lid,
+            inside: SIMD4(frame.jaw, index.insideJaw, Float(index.expressions.count), 0), lid: frame.lid,
             realism: settings.realism,
             opacity: opacity, glow: uniforms.glow, aspect: size.x / size.y, density: Self.portraitDensity,
             time: uniforms.time, lines: Self.portraitLines)
@@ -353,7 +351,6 @@ public final class HoloRenderer: @unchecked Sendable {
         encoder.setFragmentTexture(portrait.lower, index: 15)
         encoder.setFragmentTexture(portrait.surface, index: 16)
         encoder.setFragmentTexture(portrait.skin, index: 17)
-        encoder.setFragmentTexture(portrait.rings, index: 18)
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
     }
 

@@ -184,7 +184,6 @@ enum HoloShaders {
             float4 roll;         // cos, sin of the tilt; its pivot (zw)
             float4 mouthBox;     // where the mouth's inside lies: x0, y0, x1, y1
             float4 inside;       // the jaw, the inside's own jaw, the expressions' count
-            float4 ringsBox;     // where the loops around the eyes and the mouth lie: x0, y0, x1, y1
             float lid;           // 0 open, 0.5 half shut, 1 shut
             float realism;       // 0 the hologram's points, 1 the photograph
             float opacity;       // a change of face fades it
@@ -298,8 +297,7 @@ enum HoloShaders {
                                          texture2d<float> upper [[texture(14)]],
                                          texture2d<float> lower [[texture(15)]],
                                          texture2d_array<float> surface [[texture(16)]],
-                                         texture2d<float> skin [[texture(17)]],
-                                         texture2d_array<float> rings [[texture(18)]]) {
+                                         texture2d<float> skin [[texture(17)]]) {
             constexpr sampler s(filter::linear, address::clamp_to_edge);
             const float3 luma = float3(0.299, 0.587, 0.114);
             float2 uv = in.uv * p.fit.xy + p.fit.zw;
@@ -334,9 +332,6 @@ enum HoloShaders {
                 // fewer where the face looks at the viewer, brighter and bigger as it turns away. The face's skin keeps
                 // most of them, the hair and the clothes fewer, dimmer. The eyes, the brows and the lips, which a
                 // relief hardly shows, are dotted along their lines (features.png). Inside an open mouth, none.
-                // Around the eyes and the mouth, the heads' mesh ran in loops, as the muscles that close them do:
-                // there, the points lie on loops (rings.bin) instead of the grid, a little closer, brighter near
-                // the feature.
                 float open = 1.0 - look.inside;
                 float2 grid = float2(p.aspect, 1.0);
                 float2 q = surface.sample(s, rest, 0).rg * p.density;
@@ -347,45 +342,6 @@ enum HoloShaders {
                 float rim = 1.0 - relief.sample(s, rest).b;
                 float turned = saturate(rim * 2.0);
                 float face = skin.sample(s, rest).r;
-                float radius = max(cell * 0.13, 0.8) * (0.65 + 1.1 * turned * turned);
-
-                // The loops: the way outward from the feature's edge (negative within), that edge's length (negative
-                // for an eye, which has no loop within), where along the loop as a turn; a loop d outward is 2πd
-                // longer than its edge. From the loop's units to the screen's pixels, as the grid's: the way outward
-                // and the way along, their Jacobian inverted.
-                constexpr sampler z(filter::linear, address::clamp_to_zero);
-                float2 within = (rest - p.ringsBox.xy) / (p.ringsBox.zw - p.ringsBox.xy);
-                float2 way = rings.sample(z, within, 0).rg;
-                float2 circle = rings.sample(z, within, 1).rg;
-                float outward = way.x;
-                float edgeLength = abs(way.y);
-                float turn = fract(atan2(circle.y, circle.x) * (0.5 / M_PI_F) + 1.0);
-                float loopLength = edgeLength + 2.0 * M_PI_F * outward;
-                float2 turnStep = float2(dfdx(turn), dfdy(turn));
-                turnStep -= round(turnStep);
-                float2 outStep = float2(dfdx(outward), dfdy(outward));
-                float2 alongStep = turnStep * loopLength;
-                float ringDet = alongStep.x * outStep.y - alongStep.y * outStep.x;
-                float across = 0.85 / p.density, along = 0.45 / p.density;
-                float reach = (way.y < 0.0 ? 0.05 : 0.065) - 0.5 * across;
-                // Where the loops take the grid's place; none where the turn jumps, between the lips' two sides.
-                float loops = way.y != 0.0 && !(way.y < 0.0 && outward < 0.0)
-                            ? 1.0 - smoothstep(reach - across, reach, outward) : 0.0;
-                float ringLight = 0.0;
-                float k = floor(outward / across);
-                float atLoop = (k + 0.5) * across;
-                if (loops > 0.0 && atLoop < reach && abs(ringDet) > 1e-12 && max(abs(turnStep.x), abs(turnStep.y)) < 0.05) {
-                    float n = max(6.0, round(max(edgeLength + 2.0 * M_PI_F * atLoop, 0.0) / along));
-                    float j = floor(turn * n);
-                    float2 v = float2((turn - (j + 0.5) / n) * loopLength, outward - atLoop);
-                    float2 px = float2(outStep.y * v.x - alongStep.y * v.y, alongStep.x * v.y - outStep.x * v.x) / ringDet;
-                    float seed = hash2(float2(j, k * 7.0 + floor(rest.x * 2.0) * 13.0 + (way.y < 0.0 ? 3.0 : 0.0)));
-                    float near = 1.0 - 0.4 * saturate(atLoop / reach);
-                    ringLight = step(seed, 0.93) * (1.0 - smoothstep(radius - 0.6, radius + 0.6, length(px)))
-                              * (0.38 + 0.4 * smoothstep(0.05, 0.4, rim)) * near * (0.35 + 0.65 * face)
-                              * (0.7 + 0.6 * fract(seed * 7.13) + 0.1 * sin(p.time * 2.3 + seed * 6.28)) * loops;
-                }
-
                 float light = 0.0;
                 if (abs(det) > 1e-9) {
                     float2 cell0 = floor(q);
@@ -404,12 +360,12 @@ enum HoloShaders {
                              && hash2(nearestCell + 5.3) < 0.3 + 0.7 * face;
                     if (kept) {
                         float twinkle = hash2(nearestCell + 3.7);
+                        float radius = max(cell * 0.13, 0.8) * (0.65 + 1.1 * turned * turned);
                         light = (1.0 - smoothstep(radius - 0.6, radius + 0.6, sqrt(best)))
                               * (0.09 + 0.5 * smoothstep(0.05, 0.4, rim)) * (0.35 + 0.65 * face)
                               * (0.7 + 0.6 * twinkle + 0.1 * sin(p.time * 2.3 + twinkle * 6.28));
                     }
                 }
-                light = max(light * (1.0 - loops), ringLight);
                 float2 l = rest * grid * p.lines;
                 float fine = max(length(fwidth(l)), 1e-4);
                 float2 lineCell = floor(l);
