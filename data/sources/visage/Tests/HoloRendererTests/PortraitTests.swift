@@ -24,7 +24,8 @@ struct PortraitTests {
         flowSize: [8, 6], eyes: [0.2, 0.3, 0.8, 0.5], head: [0.25, 0.05, 0.75, 0.8],
         expressions: ["o0r0", "o0r1", "o1r0", "o1r1", "half", "blink", "smile"], expressionFlowSize: [8, 6],
         expressionFlowBox: [0.2, 0.2, 0.8, 0.9], mouthBox: [0.35, 0.6, 0.65, 0.8],
-        jaw: [0, 0.01, 0.04, 0.03, 0, 0, 0.002], insideJaw: 0.04, surfaceSize: [25, 20])
+        jaw: [0, 0.01, 0.04, 0.03, 0, 0, 0.002], insideJaw: 0.04, surfaceSize: [25, 20],
+        ringsBox: [0.25, 0.3, 0.75, 0.9], ringsSize: [12, 12])
 
     private func pose(_ shapes: [(FaceShape, Float)] = [], head: SIMD3<Float> = .zero) -> FacePose {
         var pose = FacePose()
@@ -61,6 +62,13 @@ struct PortraitTests {
             // The points' surface, a quarter of the portrait; the skin, half.
             #expect(head.surface.width == index.size[0] / 4 && head.surface.height == index.size[1] / 4, "\(id)")
             #expect(head.skin.width == head.relief.width && head.skin.height == head.relief.height, "\(id)")
+            // The loops around the eyes and the mouth: a quarter of the portrait, over their box, within it.
+            let box = index.ringsBox
+            #expect(box.count == 4 && box[0] >= 0 && box[1] >= 0 && box[2] <= 1 && box[3] <= 1, "\(id)")
+            #expect(
+                head.rings.arrayLength == 2
+                    && abs(Float(head.rings.width * 4) - (box[2] - box[0]) * Float(index.size[0])) < 1
+                    && abs(Float(head.rings.height * 4) - (box[3] - box[1]) * Float(index.size[1])) < 1, "\(id)")
             #expect(
                 index.expressions[Int(head.otherLayers.x)] == "half"
                     && index.expressions[Int(head.otherLayers.y)] == "blink"

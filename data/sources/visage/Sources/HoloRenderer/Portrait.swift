@@ -44,11 +44,16 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
         public let insideJaw: Float
         /// The size of the points' surface (surface.bin), width then height.
         public let surfaceSize: [Int]
+        /// Where the loops around the eyes and the mouth lie (rings.bin): x0, y0, x1, y1, 0 to 1 of the portrait;
+        /// their size, width then height.
+        public let ringsBox: [Float]
+        public let ringsSize: [Int]
 
         public init(
             size: [Int], patch: [Int], open: [Float], round: [Float], yaw: [Float], pitch: [Float], flowSize: [Int],
             eyes: [Float], head: [Float], expressions: [String], expressionFlowSize: [Int],
-            expressionFlowBox: [Float], mouthBox: [Float], jaw: [Float], insideJaw: Float, surfaceSize: [Int]
+            expressionFlowBox: [Float], mouthBox: [Float], jaw: [Float], insideJaw: Float, surfaceSize: [Int],
+            ringsBox: [Float], ringsSize: [Int]
         ) {
             self.size = size
             self.patch = patch
@@ -66,6 +71,8 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
             self.jaw = jaw
             self.insideJaw = insideJaw
             self.surfaceSize = surfaceSize
+            self.ringsBox = ringsBox
+            self.ringsSize = ringsSize
         }
     }
 
@@ -116,6 +123,9 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
     /// way along the surface, in portrait heights (one layer); and how much of the face's skin each point is.
     let surface: MTLTexture
     let skin: MTLTexture
+    /// The loops around the eyes and the mouth (spec, § 8.3), as the 3D heads' mesh ran there: the way out from the
+    /// feature's edge and that edge's length (one layer), where along its loop (another).
+    let rings: MTLTexture
 
     public var pointCount: Int { 0 }
     public var normals: [SIMD4<Float>] { [] }
@@ -159,6 +169,7 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
             layers: index.expressions.count, device: device)
         surface = try Self.flows(
             directory.appending(path: "surface.bin"), size: index.surfaceSize, layers: 1, device: device)
+        rings = try Self.flows(directory.appending(path: "rings.bin"), size: index.ringsSize, layers: 2, device: device)
     }
 
     /// A file of float16 flows, layer after layer, as a 2D array texture of `rg16Float`.
