@@ -50,3 +50,4 @@ echo "==> Enlarging the expressions";
 echo "==> Packaging";
 rm -rf "${OUT}";
 "${PY}" "${DIR}/package.py" "${WORK}" "${OUT}";
+"${PY}" "${DIR}/hologram.py" "${WORK}" "${OUT}";

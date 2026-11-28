@@ -31,10 +31,12 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
         public let head: [Float]
         /// The expressions' names, as their files.
         public let expressions: [String]
+        /// The size of the expressions' flows (spec, § 8.3), width then height.
+        public let expressionFlowSize: [Int]
 
         public init(
             size: [Int], patch: [Int], open: [Float], round: [Float], yaw: [Float], pitch: [Float], flowSize: [Int],
-            eyes: [Float], head: [Float], expressions: [String]
+            eyes: [Float], head: [Float], expressions: [String], expressionFlowSize: [Int]
         ) {
             self.size = size
             self.patch = patch
@@ -46,6 +48,7 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
             self.eyes = eyes
             self.head = head
             self.expressions = expressions
+            self.expressionFlowSize = expressionFlowSize
         }
     }
 
@@ -75,6 +78,11 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
     let matte: MTLTexture
     /// One layer per pose of the grid: rg16Float, the offset in the portrait's 0...1.
     let flows: MTLTexture
+    /// The lines the hologram's points follow (spec, § 8.3): the way to the nearest, and its strength.
+    let features: MTLTexture
+    /// One layer per expression, as `flows`: where each point of the expression lies on the face at rest, so
+    /// that the lines move with the mouth and the lids.
+    let moves: MTLTexture
 
     public var pointCount: Int { 0 }
     public var normals: [SIMD4<Float>] { [] }
@@ -101,12 +109,22 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
         base = try image("base.jpg")
         expressions = try index.expressions.map { try image("\($0).jpg") }
         matte = try image("matte.png")
+        features = try image("features.png")
 
-        let (width, height) = (index.flowSize[0], index.flowSize[1])
-        let layers = index.yaw.count * index.pitch.count
-        let flowData = try Data(contentsOf: directory.appending(path: "flows.bin"))
+        flows = try Self.flows(
+            directory.appending(path: "flows.bin"), size: index.flowSize, layers: index.yaw.count * index.pitch.count,
+            device: device)
+        moves = try Self.flows(
+            directory.appending(path: "expressions.bin"), size: index.expressionFlowSize,
+            layers: index.expressions.count, device: device)
+    }
+
+    /// A file of float16 flows, layer after layer, as a 2D array texture of `rg16Float`.
+    private static func flows(_ file: URL, size: [Int], layers: Int, device: MTLDevice) throws -> MTLTexture {
+        let (width, height) = (size[0], size[1])
+        let data = try Data(contentsOf: file)
         let layerBytes = width * height * 2 * MemoryLayout<UInt16>.size
-        guard flowData.count == layerBytes * layers else { throw LoadError.unreadable("flows.bin") }
+        guard data.count == layerBytes * layers else { throw LoadError.unreadable(file.lastPathComponent) }
         let descriptor = MTLTextureDescriptor()
         descriptor.textureType = .type2DArray
         descriptor.pixelFormat = .rg16Float
@@ -115,16 +133,18 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
         descriptor.arrayLength = layers
         descriptor.usage = .shaderRead
         descriptor.storageMode = .shared
-        guard let flows = device.makeTexture(descriptor: descriptor) else { throw LoadError.unreadable("flows") }
-        flowData.withUnsafeBytes { bytes in
+        guard let texture = device.makeTexture(descriptor: descriptor) else {
+            throw LoadError.unreadable(file.lastPathComponent)
+        }
+        data.withUnsafeBytes { bytes in
             for layer in 0..<layers {
-                flows.replace(
+                texture.replace(
                     region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0, slice: layer,
                     withBytes: bytes.baseAddress! + layer * layerBytes, bytesPerRow: width * 4,
                     bytesPerImage: layerBytes)
             }
         }
-        self.flows = flows
+        return texture
     }
 
     // MARK: - From the pose to the library
@@ -211,4 +231,9 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
     /// The images a lid shows: half shut, then shut.
     var halfShut: MTLTexture? { index.expressions.firstIndex(of: "half").map { expressions[$0] } }
     var shut: MTLTexture? { index.expressions.firstIndex(of: "blink").map { expressions[$0] } }
+    /// Their layers among the expressions' flows, or the first's.
+    var lidLayers: SIMD2<Float> {
+        SIMD2(
+            Float(index.expressions.firstIndex(of: "half") ?? 0), Float(index.expressions.firstIndex(of: "blink") ?? 0))
+    }
 }

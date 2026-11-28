@@ -177,6 +177,8 @@ enum HoloShaders {
             float4 mouth;        // the four expressions' weights
             float4 poseWeights;  // the four poses' weights
             float4 poseLayers;   // and their layers in the flows
+            float4 mouthLayers;  // the four expressions' layers in the expressions' flows
+            float4 lidLayers;    // the half-shut and shut lids' layers there (xy)
             float4 colour;       // the hologram's colour
             float4 roll;         // cos, sin of the tilt; its pivot (zw)
             float lid;           // 0 open, 0.5 half shut, 1 shut
@@ -184,12 +186,29 @@ enum HoloShaders {
             float opacity;       // a change of face fades it
             float glow;
             float aspect;        // the portrait's width over its height
-            float density;       // the points, per height of the portrait
+            float density;       // the scattered points' grid, per height of the portrait
             float time;
-            float pad;
+            float lines;         // the lines' grid, likewise
         };
 
         static float softBand(float v, float a, float b, float f) { return saturate((v - a) / f) * saturate((b - v) / f); }
+
+        /// Where a point of the frontal portrait lies on the face at rest (§ 8.3): the mouth's four flows, then the
+        /// lids', as `expressionAt` mixes their images.
+        static float2 restAt(float2 at, constant PortraitUniforms& p, sampler s, texture2d_array<float> moves) {
+            float2 flow = float2(0.0);
+            for (int k = 0; k < 4; k++) {
+                if (p.mouth[k] > 0.0) { flow += p.mouth[k] * moves.sample(s, at, uint(p.mouthLayers[k] + 0.5)).xy; }
+            }
+            if (p.lid > 0.0) {
+                float band = softBand(at.y, p.eyes.y, p.eyes.w, 0.03) * softBand(at.x, p.eyes.x, p.eyes.z, 0.04);
+                float2 halfway = moves.sample(s, at, uint(p.lidLayers.x + 0.5)).xy;
+                float2 lids = p.lid < 0.5 ? mix(flow, halfway, p.lid * 2.0)
+                                          : mix(halfway, moves.sample(s, at, uint(p.lidLayers.y + 0.5)).xy, p.lid * 2.0 - 1.0);
+                flow = mix(flow, lids, band);
+            }
+            return at + flow;
+        }
 
         /// The expression at a point of the frontal portrait: the mouth's four images, then the lids.
         static float3 expressionAt(float2 at, constant PortraitUniforms& p, sampler s, texture2d<float> base,
@@ -215,7 +234,9 @@ enum HoloShaders {
                                          texture2d<float> m2 [[texture(3)]], texture2d<float> m3 [[texture(4)]],
                                          texture2d<float> halfShut [[texture(5)]], texture2d<float> shut [[texture(6)]],
                                          texture2d<float> matte [[texture(7)]],
-                                         texture2d_array<float> flows [[texture(8)]]) {
+                                         texture2d_array<float> flows [[texture(8)]],
+                                         texture2d<float> features [[texture(9)]],
+                                         texture2d_array<float> moves [[texture(10)]]) {
             constexpr sampler s(filter::linear, address::clamp_to_edge);
             const float3 luma = float3(0.299, 0.587, 0.114);
             float2 uv = in.uv * p.fit.xy + p.fit.zw;
@@ -233,50 +254,73 @@ enum HoloShaders {
             }
             float2 at = uv + flow;
 
-            // The points: laid on the frontal portrait, so that they move with the face, its mouth and its lids. Each takes the picture's light at its centre: bigger and brighter where the face
-            // is lit, dim in the hair; the silhouette glows, as the heads' rims did.
+            // The points (§ 8.3): laid on the frontal portrait, so that they move with the face.
             float3 rgb = float3(0.0);
             float alpha = 0.0;
+            float3 here = expressionAt(at, p, s, base, m0, m1, m2, m3, halfShut, shut);
+            float lit = saturate(dot(here, luma));
+            float person = matte.sample(s, at).r;
             float points = 1.0 - p.realism;
             if (points > 0.0) {
-                // Scattered, not a printer's screen: one point per cell of a square grid, at a random place in
-                // it; the nearest of the nine around wins.
-                float2 q = at * float2(p.aspect, 1.0) * p.density;
+                // A few points, well chosen, as the 3D heads' were. Most follow the face's lines, drawn once from
+                // the photograph at rest (features.png: its eyes, brows, nose and lips, the face's contour, the
+                // silhouette, the hair's main strands) and moved with the mouth and the lids by the expressions'
+                // flows: on a fine grid, a cell that a line crosses lays its point on that line, so that the lines
+                // show dotted, evenly. A few more, on a coarser grid, are scattered over the face. Where the face
+                // opens (the inside of the mouth), the face at rest is stretched: no point there.
+                float2 rest = restAt(at, p, s, moves);
+                float2 rx = dfdx(rest), ry = dfdy(rest), ax = dfdx(at), ay = dfdy(at);
+                float squeeze = abs(rx.x * ry.y - rx.y * ry.x) / max(abs(ax.x * ay.y - ax.y * ay.x), 1e-14);
+                float open = smoothstep(0.25, 0.6, squeeze);
+                float2 grid = float2(p.aspect, 1.0);
+                float2 q = rest * grid * p.lines;
+                float pixel = max(length(fwidth(q)), 1e-4);
                 float2 cell = floor(q);
                 float best = 1e9;
-                float2 nearest = q;
+                float strength = 0.0;
                 float seed = 0.0;
                 for (int j = -1; j <= 1; j++) {
                     for (int i = -1; i <= 1; i++) {
                         float2 c = cell + float2(i, j);
-                        float2 point = c + 0.15 + 0.7 * float2(hash2(c), hash2(c + 17.31));
-                        float2 v = q - point;
-                        float dd = dot(v, v);
-                        if (dd < best) { best = dd; nearest = point; seed = hash2(c + 3.7); }
+                        float3 f = features.sample(s, (c + 0.5) / (grid * p.lines)).rgb;
+                        if (f.b < 0.02 || hash2(c + 9.1) > f.b) { continue; }
+                        float2 o = (f.rg * 2.0 - 1.0) * 0.02 * grid * p.lines;
+                        if (dot(o, o) > 0.25) { continue; }
+                        float2 v = q - (c + 0.5 + o);
+                        if (dot(v, v) < best) { best = dot(v, v); strength = f.b; seed = hash2(c + 3.7); }
                     }
                 }
-                float2 centre = nearest / (p.density * float2(p.aspect, 1.0));
-                float lit = saturate(dot(expressionAt(centre, p, s, base, m0, m1, m2, m3, halfShut, shut), luma));
-                float e = 1.5 / p.density;
-                float edge = abs(matte.sample(s, centre + float2(e, 0.0)).r - matte.sample(s, centre - float2(e, 0.0)).r)
-                           + abs(matte.sample(s, centre + float2(0.0, e)).r - matte.sample(s, centre - float2(0.0, e)).r);
-                float sparkle = 0.8 + 0.4 * seed + 0.1 * sin(p.time * 2.3 + seed * 6.28);
-                float radius = 0.09 + 0.2 * sqrt(lit);
-                float distance = sqrt(best);
-                float w = max(fwidth(distance), 1e-4);
-                float spot = 1.0 - smoothstep(radius - w, radius + w, distance);
-                float light = spot * matte.sample(s, centre).r * (0.2 + 2.6 * pow(lit, 1.4) + 1.2 * edge) * sparkle
-                            * (0.8 + 0.4 * p.glow) * points;
+                float radius = 0.22 + 0.12 * strength;
+                float light = (1.0 - smoothstep(radius - pixel, radius + pixel, sqrt(best))) * step(0.001, strength)
+                            * (0.55 + 0.45 * strength) * (0.8 + 0.4 * seed + 0.1 * sin(p.time * 2.3 + seed * 6.28));
+                float2 r = rest * grid * p.density;
+                float2 rc = floor(r);
+                best = 1e9;
+                float2 nearestCell = rc;
+                for (int j = -1; j <= 1; j++) {
+                    for (int i = -1; i <= 1; i++) {
+                        float2 c = rc + float2(i, j);
+                        float2 v = r - (c + 0.15 + 0.7 * float2(hash2(c), hash2(c + 17.31)));
+                        if (dot(v, v) < best) { best = dot(v, v); nearestCell = c; }
+                    }
+                }
+                if (hash2(nearestCell + 9.1) < 0.22) {
+                    float twinkle = hash2(nearestCell + 3.7);
+                    float spread = 0.09 + 0.06 * lit;
+                    float wide = pixel * p.density / p.lines;
+                    light = max(light, (1.0 - smoothstep(spread - wide, spread + wide, sqrt(best))) * (0.3 + 0.8 * lit)
+                                       * (0.8 + 0.4 * twinkle + 0.1 * sin(p.time * 2.3 + twinkle * 6.28)) * 0.6);
+                }
+                light *= (0.75 + 0.5 * lit) * open * smoothstep(0.1, 0.5, person) * (0.8 + 0.4 * p.glow) * points;
                 rgb = p.colour.rgb * light;
                 alpha = saturate(light);
             }
 
             // The photograph, rising with the realism: in the hologram's colour first, then in its own.
             if (p.realism > 0.0) {
-                float3 colour = expressionAt(at, p, s, base, m0, m1, m2, m3, halfShut, shut);
-                float3 tinted = p.colour.rgb * dot(colour, luma) * 1.4;
-                float3 photo = mix(tinted, colour, smoothstep(0.15, 0.9, p.realism));
-                float cover = matte.sample(s, at).r * p.realism;
+                float3 tinted = p.colour.rgb * lit * 1.4;
+                float3 photo = mix(tinted, here, smoothstep(0.15, 0.9, p.realism));
+                float cover = person * p.realism;
                 rgb = photo * cover + rgb * (1.0 - cover);
                 alpha = cover + alpha * (1.0 - cover);
             }
