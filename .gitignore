@@ -35,7 +35,7 @@ Temporary Items
 .apdisk
 
 ### Python
-# Bytecode left by running or checking a script (tools/faces/build_faces.py)
+# Bytecode left by running or checking a script (tools/portraits)
 __pycache__/
 *.pyc
 
