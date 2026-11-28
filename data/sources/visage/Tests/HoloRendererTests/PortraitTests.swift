@@ -100,6 +100,23 @@ struct PortraitTests {
         #expect(frame.poses.first { $0.weight == 1 }?.index == 1 * 3 + 1)
     }
 
+    @Test("the mouth follows as a jaw with its weight: smoothly, never beyond, there in a few tenths")
+    func damp() {
+        var state = (value: SIMD2<Float>.zero, velocity: SIMD2<Float>.zero)
+        let target = SIMD2<Float>(1, 0.5)
+        state = PortraitHead.damp(state.value, velocity: state.velocity, towards: target, dt: 1 / 60)
+        // A first frame's way from rest: less than a plain easing over the same time would go (0.31).
+        #expect(state.value.x > 0 && state.value.x < 0.25)
+        var highest: Float = 0
+        for _ in 0..<30 {
+            state = PortraitHead.damp(state.value, velocity: state.velocity, towards: target, dt: 1 / 60)
+            highest = max(highest, state.value.x)
+        }
+        #expect(highest <= 1 && state.value.x > 0.99 && abs(state.value.y - 0.5) < 0.01)
+        let still = PortraitHead.damp(SIMD2(0.3, 0.2), velocity: .zero, towards: target, dt: 0)
+        #expect(simd_distance(still.value, SIMD2(0.3, 0.2)) < 1e-6)
+    }
+
     @Test("the lids: open at rest, half shut halfway, shut in a blink")
     func lids() {
         #expect(PortraitHead.lid(pose([(.eyeBlinkLeft, FaceAnimator.restingLid)])) == 0)

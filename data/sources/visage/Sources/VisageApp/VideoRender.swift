@@ -79,7 +79,7 @@ enum VideoRender {
             // The gauge slides across the clip when the realism is a range.
             let progress = Float(index) / Float(max(frameCount - 1, 1))
             settings.realism = realism.lowerBound + (realism.upperBound - realism.lowerBound) * progress
-            let hop = Int(((time + anticipation) * 100).rounded(.down))
+            let hop = Int(((time + anticipation + renderer.model.voiceLead) * 100).rounded(.down))
             let voice = hop >= 0 && hop < analysis.frames.count ? analysis.frames[hop] : nil
             let moment: ConversationMoment = voice.map { $0.sound != .silence } == true ? .speaking : .waiting
             let pose = animator.update(dt: 1 / Double(fps), voice: voice, moment: moment)
