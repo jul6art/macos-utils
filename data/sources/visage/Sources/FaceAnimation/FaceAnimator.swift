@@ -14,10 +14,11 @@ public final class FaceAnimator: @unchecked Sendable {
     private var time: Double = 0
     private var pose = FacePose()
 
-    /// The mouth and brow shapes that follow targets, each with its own speed.
+    /// The mouth and brow shapes that follow targets, each with its own speed. The jaw comes back up in time
+    /// for the next syllable, and the lips meet in 15 ms: slower, a "p" between two vowels hardly showed.
     private var followers: [Int: Follower] = [:]
     private static let mouthSpeeds: [(FaceShape, Float, Float)] = [
-        (.jawOpen, 0.035, 0.08), (.mouthClose, 0.025, 0.06), (.mouthPressLeft, 0.025, 0.07),
+        (.jawOpen, 0.035, 0.05), (.mouthClose, 0.015, 0.06), (.mouthPressLeft, 0.025, 0.07),
         (.mouthPressRight, 0.025, 0.07), (.mouthFunnel, 0.05, 0.09), (.mouthPucker, 0.05, 0.09),
         (.mouthStretchLeft, 0.05, 0.09), (.mouthStretchRight, 0.05, 0.09), (.mouthRollLower, 0.04, 0.08),
         (.mouthUpperUpLeft, 0.05, 0.09), (.mouthUpperUpRight, 0.05, 0.09), (.mouthLowerDownLeft, 0.04, 0.08),
