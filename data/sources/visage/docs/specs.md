@@ -366,8 +366,8 @@ image generator draws invented people, and a portrait-animation model, run once 
 them speak, blink and turn. The app never runs the model: it plays a small library made from it.
 
 **Who.** Invented people only (synthetic, in the image of no real person), drawn for Visage: never a photo
-of someone. Nova and Iris come from a sheet of twenty portraits; Iris's hair was turned blue by
-`recolour.py`.
+of someone. The twenty faces, ten women and ten men, come from a sheet of twenty portraits
+(`tools/portraits/sources`), named after stars; Iris's hair was turned blue by `recolour.py`.
 
 **The chain** (`sh tools/portraits/make.sh <portrait> <id> [<hair r,g,b>]`, about a minute a face):
 

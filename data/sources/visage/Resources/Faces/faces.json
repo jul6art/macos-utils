@@ -1,4 +1,22 @@
 [
- {"id": "nova", "name": "Nova", "gender": 0.0},
- {"id": "iris", "name": "Iris", "gender": 0.0}
+  {"id": "nova", "name": "Nova", "gender": 0.0},
+  {"id": "iris", "name": "Iris", "gender": 0.0},
+  {"id": "vega", "name": "Vega", "gender": 0.0},
+  {"id": "lyra", "name": "Lyra", "gender": 0.0},
+  {"id": "aurora", "name": "Aurora", "gender": 0.0},
+  {"id": "maia", "name": "Maia", "gender": 0.0},
+  {"id": "luna", "name": "Luna", "gender": 0.0},
+  {"id": "stella", "name": "Stella", "gender": 0.0},
+  {"id": "celeste", "name": "Celeste", "gender": 0.0},
+  {"id": "elara", "name": "Elara", "gender": 0.0},
+  {"id": "orion", "name": "Orion", "gender": 1.0},
+  {"id": "atlas", "name": "Atlas", "gender": 1.0},
+  {"id": "rigel", "name": "Rigel", "gender": 1.0},
+  {"id": "altair", "name": "Altair", "gender": 1.0},
+  {"id": "sirius", "name": "Sirius", "gender": 1.0},
+  {"id": "castor", "name": "Castor", "gender": 1.0},
+  {"id": "leo", "name": "Leo", "gender": 1.0},
+  {"id": "deneb", "name": "Deneb", "gender": 1.0},
+  {"id": "elio", "name": "Elio", "gender": 1.0},
+  {"id": "sol", "name": "Sol", "gender": 1.0}
 ]
