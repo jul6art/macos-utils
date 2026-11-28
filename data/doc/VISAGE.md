@@ -270,7 +270,7 @@ opens with a right click on the face.
 | Card | Setting | What it does |
 | --- | --- | --- |
 | **Face** | the grid | the faces, and the logo's point head |
-| | **Realism** | from the hologram's light (0 %) to the photograph (100 %) |
+| | **Realism** | from a hologram of light points (0 %) to the photograph (100 %) |
 | | **Face size** | 50 to 200 % of the default window |
 | **Hologram** | colour | Ember (the default), Azure, Mint, Rose or Ivory |
 | | **Halo**, **Scanlines** | the glow around the light; the fine lines and the band that sweeps down the face |
@@ -302,8 +302,8 @@ The faces
 
 Two faces for now, Nova and Iris: invented people, drawn by an image generator,
 in the image of no one. Each speaks, blinks and turns its head as a real person
-would, with the beauty of its portrait. The realism gauge takes them from the
-hologram's light to the photograph:
+would, with the beauty of its portrait. The realism gauge takes them from a
+hologram of light points to the photograph:
 
 <p align="center">
     <img src="/data/doc/images/visage/faces.webp" alt="The faces as holograms" width="720">
@@ -313,7 +313,8 @@ hologram's light to the photograph:
 A portrait-animation model,
 [LivePortrait](https://github.com/KwaiVGI/LivePortrait) (MIT), made each one's
 expressions once, from its still: the mouth from closed to wide open, smiling or
-round, the lids half and wholly shut, and the head turned over a grid of poses.
+round, its shapes ("a", "o", "ou", "i") measured on real people speaking, the
+lids half and wholly shut, and the head turned over a grid of poses.
 [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) (BSD-3) enlarged them.
 Visage plays that small library, about 5 MB a face: it warps the expression the
 voice asks for by the pose the head is in. The app never runs the models.

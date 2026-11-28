@@ -379,10 +379,15 @@ tools/portraits/
   mask.swift           Vision's person matte: the nights show around the person (§ 9.4)
   landmarks.swift      Vision's face landmarks: where the eyes are
   recolour.py          another hair colour, its light kept (optional)
+  visemes.py           the mouth's shapes, measured on real faces: LivePortrait's example clips of people
+                       speaking, read frame by frame (Vision's lips, the model's expression); "a", "o",
+                       "ou", "i", from each clip's rest (visemes.npz, committed)
   portrait_lib.py      LivePortrait (MIT), on Apple's GPU: the face's expressions, frontal, in its 512 crop
-                       (the mouth opened by its lip ratio in 8 steps, with a little smile when speaking,
-                       rounded by pursing in 3; the lids half and wholly shut), and the whole portrait
-                       turned over a grid of poses (yaw −15° to 15° by 5°, pitch −6° to 6° by 3°)
+                       (the mouth opened in 8 steps from closed to "a", with a little "i" in its width, and
+                       rounded in 3, a rounded vowel always showing an "o", from a small one, the lips pushed
+                       out, to a full one; laid on the lips' keypoints only; the lids half and wholly shut),
+                       and the whole portrait turned over a grid of poses (yaw −15° to 15° by 5°, pitch −6°
+                       to 6° by 3°)
   package.py           the expressions enlarged again and pasted back, the matte, the flows, the index
   make.sh              all of it, into Resources/Faces/<id>
 Resources/Faces/       the portraits, committed (faces.json lists them: id, name, gender)
@@ -399,7 +404,7 @@ a free tool run at home is), Real-ESRGAN's x4plus weights (BSD-3), and a Python 
 - `matte.png`, the person;
 - `flows.bin`: for each of the 35 poses, where each point of the turned portrait lies on the frontal one
   (64 × 53, half floats), measured by optical flow between the model's turned and frontal portraits;
-- `portrait.json`: the grids, the eyes' band, the flows' size.
+- `portrait.json`: the grids, the eyes' band, the head's box (hair to chin), the flows' size.
 
 **How a frame is drawn** (`PortraitHead`, § 8.2): the mouth's state (`jawOpen` for the opening,
 `mouthFunnel` for the roundness) picks the four expressions around it and their weights; the lids
@@ -408,6 +413,15 @@ viewer as the 3D head was, picks the four flows around it. The expression is **w
 never two poses laid over each other: laid over, they showed the eyes twice. The tilt turns the picture about
 the neck. The model counts its angles the other way round from Visage, on both axes: `PortraitHead.angles`
 converts them, and a test pins the signs.
+
+**The mouth's shapes.** The model's own controls open the mouth (its lip ratio) and narrow it (its pursing),
+but never round it: the first portraits never said "o". The shapes are taken from people speaking
+(`visemes.py`): the frames where their mouth is widest open, narrowest open ("o"), narrowest closed ("ou")
+and widest ("i"), each measured from that person's rest, then laid on the portrait's lips alone.
+
+**The frame.** The window frames the head, hair included: at most 62 % of its height and 80 % of its width,
+its top 12 % below the window's, centred. The portrait's own edges fade out: a still cut at the top of the
+hair (Nova's bun) or the shoulders never end on a line.
 
 **The limits**: the head turns 15° each way and nods 6°; beyond, it stops. The gaze stays on the viewer. A
 portrait's 28 images take about 140 MB of GPU memory.
@@ -459,8 +473,12 @@ is 60 frames a second (120 on a ProMotion display) while it speaks, 30 at rest.
 A "Realism" slider in the settings, under the grid of faces: from 0 %, the hologram, to 100 %, the
 photograph. 80 % at first launch.
 
-- **The blend**: towards 0 %, the portrait's light in the hologram's colour, a little see-through; towards
-  100 %, its true colours. The halo, the scanlines, the flicker, the band and the plinth fade as it rises.
+- **The hologram**: points of light, as the heads were. One per cell of a fine grid laid on the frontal
+  portrait (125 per height, about 8 pixels apart), at a random place in it: scattered, never a printer's
+  screen. They move with the face, its mouth and its lids. Each takes the picture's light at its centre:
+  bigger and brighter where the face is lit, dim in the hair; the silhouette glows, as the heads' rims did.
+- **The blend**: the points fade as the photograph rises, in the hologram's colour first, then in its own; the
+  halo, the scanlines, the flicker, the band and the plinth fade likewise.
 - **The point head** has no photograph: it ignores the gauge.
 
 `Visage --render … --realism <0-100>` films at a given level, or sliding the gauge (`--realism 0-100`);
