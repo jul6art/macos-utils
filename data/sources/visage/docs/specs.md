@@ -385,7 +385,8 @@ tools/portraits/
   portrait_lib.py      LivePortrait (MIT), on Apple's GPU: the face's expressions, frontal, in its 512 crop
                        (the mouth opened in 8 steps from closed to "a", with a little "i" in its width, and
                        rounded in 3, a rounded vowel always showing an "o", from a small one, the lips pushed
-                       out, to a full one; laid on the lips' keypoints only; the lids half and wholly shut),
+                       out, to a full one; laid on the lips' keypoints only; the lids half and wholly shut;
+                       a smile, as LivePortrait's own editor makes one),
                        and the whole portrait turned over a grid of poses (yaw −15° to 15° by 5°, pitch −6°
                        to 6° by 3°)
   package.py           the expressions enlarged again and pasted back, the matte, the flows, the index
@@ -404,7 +405,7 @@ a free tool run at home is), Real-ESRGAN's x4plus weights (BSD-3), Depth Anythin
 
 **What a portrait holds** (`Resources/Faces/<id>/`, about 4 MB):
 - `base.jpg`, the enlarged portrait (1212 × 1008), frontal, mouth closed;
-- 26 expressions (`o<open>r<round>.jpg`, `half.jpg`, `blink.jpg`): the face re-drawn, over the moving face
+- 27 expressions (`o<open>r<round>.jpg`, `half.jpg`, `blink.jpg`, `smile.jpg`): the face re-drawn, over the moving face
   only (its jaw's way down included, faded out around it), a third of the portrait;
 - `matte.png`, the person;
 - `flows.bin`: for each of the 35 poses, where each point of the turned portrait lies on the frontal one
@@ -690,7 +691,7 @@ the same gate.
 - **Analysis**: on synthetic signals (vowels synthesised with known formants, fricative noises, silences
   and bursts). F1, F2, F0 and the detection of closures are checked.
 - **Animation**: mapping and springs, deterministically, with a fixed seed.
-- **Portraits**: each portrait of `Resources/Faces` loads, with its 26 expressions, its matte and its 35
+- **Portraits**: each portrait of `Resources/Faces` loads, with its 27 expressions, its matte and its 35
   flows, under 8 MB; a mouth at rest shows the closed expression, speaking opens it and a round vowel rounds
   it; every frame's weights add up to one; the face turns towards the viewer with the 3D head's signs; the
   lids; the portrait fills the window's height.

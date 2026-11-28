@@ -22,7 +22,7 @@ struct PortraitTests {
     private let index = PortraitHead.Index(
         size: [100, 80], patch: [0, 0, 100, 80], open: [0, 1], round: [0, 1], yaw: [-10, 0, 10], pitch: [-5, 0, 5],
         flowSize: [8, 6], eyes: [0.2, 0.3, 0.8, 0.5], head: [0.25, 0.05, 0.75, 0.8],
-        expressions: ["o0r0", "o0r1", "o1r0", "o1r1", "half", "blink"], expressionFlowSize: [8, 6],
+        expressions: ["o0r0", "o0r1", "o1r0", "o1r1", "half", "blink", "smile"], expressionFlowSize: [8, 6],
         expressionFlowBox: [0.2, 0.2, 0.8, 0.9])
 
     private func pose(_ shapes: [(FaceShape, Float)] = [], head: SIMD3<Float> = .zero) -> FacePose {
@@ -44,7 +44,7 @@ struct PortraitTests {
             let directory = Self.faces.appending(path: id)
             let head = try PortraitHead(directory: directory, device: device)
             let index = head.index
-            #expect(index.expressions.count == index.open.count * index.round.count + 2, "\(id)")
+            #expect(index.expressions.count == index.open.count * index.round.count + 3, "\(id)")
             #expect(head.expressions.count == index.expressions.count)
             #expect(head.flows.arrayLength == index.yaw.count * index.pitch.count)
             #expect(index.yaw.contains(0) && index.pitch.contains(0))
@@ -53,8 +53,9 @@ struct PortraitTests {
             #expect(head.relief.width == head.features.width && head.relief.height == head.features.height, "\(id)")
             #expect(head.moves.width == index.expressionFlowSize[0] && index.expressionFlowBox.count == 4, "\(id)")
             #expect(
-                index.expressions[Int(head.lidLayers.x)] == "half"
-                    && index.expressions[Int(head.lidLayers.y)] == "blink")
+                index.expressions[Int(head.otherLayers.x)] == "half"
+                    && index.expressions[Int(head.otherLayers.y)] == "blink"
+                    && index.expressions[Int(head.otherLayers.z)] == "smile")
             let files = try FileManager.default.contentsOfDirectory(
                 at: directory, includingPropertiesForKeys: [.fileSizeKey])
             let bytes = try files.reduce(0) { $0 + (try $1.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0) }
@@ -115,6 +116,16 @@ struct PortraitTests {
         #expect(highest <= 1 && state.value.x > 0.99 && abs(state.value.y - 0.5) < 0.01)
         let still = PortraitHead.damp(SIMD2(0.3, 0.2), velocity: .zero, towards: target, dt: 0)
         #expect(simd_distance(still.value, SIMD2(0.3, 0.2)) < 1e-6)
+    }
+
+    @Test("the smile: none at the resting smile, whole as the face answers one, less as the mouth opens")
+    func smile() {
+        #expect(PortraitHead.smile(pose([(.mouthSmileLeft, 0.4), (.mouthSmileRight, 0.4)])) == 0)
+        let answering = pose([(.mouthSmileLeft, 0.85), (.mouthSmileRight, 0.85)])
+        #expect(PortraitHead.frame(index, pose: answering, viewer: .zero).smile == 1)
+        let speaking = pose([(.mouthSmileLeft, 0.85), (.mouthSmileRight, 0.85), (.jawOpen, 0.24)])
+        let open = PortraitHead.frame(index, pose: speaking, viewer: .zero).smile
+        #expect(open > 0.4 && open < 0.6)
     }
 
     @Test("the lids: open at rest, half shut halfway, shut in a blink")

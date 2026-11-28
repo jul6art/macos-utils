@@ -272,7 +272,7 @@ public final class HoloRenderer: @unchecked Sendable {
         var poseWeights: SIMD4<Float>
         var poseLayers: SIMD4<Float>
         var mouthLayers: SIMD4<Float>
-        var lidLayers: SIMD4<Float>
+        var extras: SIMD4<Float>
         var flowBox: SIMD4<Float>
         var colour: SIMD4<Float>
         var roll: SIMD4<Float>
@@ -320,7 +320,7 @@ public final class HoloRenderer: @unchecked Sendable {
             eyes: SIMD4(index.eyes[0], index.eyes[1], index.eyes[2], index.eyes[3]),
             mouth: vector(frame.mouth) { $0.weight }, poseWeights: vector(frame.poses) { $0.weight },
             poseLayers: vector(frame.poses) { Float($0.index) }, mouthLayers: vector(frame.mouth) { Float($0.index) },
-            lidLayers: SIMD4(lowHalf: portrait.lidLayers, highHalf: .zero),
+            extras: SIMD4(portrait.otherLayers, frame.smile),
             flowBox: SIMD4(
                 index.expressionFlowBox[0], index.expressionFlowBox[1], index.expressionFlowBox[2],
                 index.expressionFlowBox[3]), colour: uniforms.colour,
@@ -340,6 +340,7 @@ public final class HoloRenderer: @unchecked Sendable {
         encoder.setFragmentTexture(portrait.features, index: 9)
         encoder.setFragmentTexture(portrait.moves, index: 10)
         encoder.setFragmentTexture(portrait.relief, index: 11)
+        encoder.setFragmentTexture(portrait.smiling ?? portrait.base, index: 12)
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
     }
 

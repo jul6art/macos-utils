@@ -36,7 +36,7 @@ def paste(expr4):
     return (warped * mask + src * (1 - mask)).astype(np.uint8)
 ys, xs = np.nonzero(mask[..., 0] > 0.004)
 x0, x1 = max(0, xs.min() - 4), min(W, xs.max() + 5); y0, y1 = max(0, ys.min() - 4), min(H, ys.max() + 5)
-names = [f"o{i}r{j}" for i in range(len(info["open"])) for j in range(len(info["round"]))] + ["half", "blink"]
+names = [f"o{i}r{j}" for i in range(len(info["open"])) for j in range(len(info["round"]))] + ["half", "blink", "smile"]
 cv2.imwrite(f"{OUT}/base.jpg", paste(cv2.imread(f"{WORK}/expr4/o0r0.png")), [cv2.IMWRITE_JPEG_QUALITY, 92])
 for n in names:
     cv2.imwrite(f"{OUT}/{n}.jpg", paste(cv2.imread(f"{WORK}/expr4/{n}.png"))[y0:y1, x0:x1], [cv2.IMWRITE_JPEG_QUALITY, 92])

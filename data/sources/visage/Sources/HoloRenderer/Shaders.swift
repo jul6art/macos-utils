@@ -178,7 +178,7 @@ enum HoloShaders {
             float4 poseWeights;  // the four poses' weights
             float4 poseLayers;   // and their layers in the flows
             float4 mouthLayers;  // the four expressions' layers in the expressions' flows
-            float4 lidLayers;    // the half-shut and shut lids' layers there (xy)
+            float4 extras;       // the half-shut lids', the shut lids' and the smile's layers there; the smile's weight
             float4 flowBox;      // where the expressions' flows lie: x0, y0, x1, y1
             float4 colour;       // the hologram's colour
             float4 roll;         // cos, sin of the tilt; its pivot (zw)
@@ -211,16 +211,22 @@ enum HoloShaders {
         /// between two of them is one mouth, never two laid over each other. Then the lids, likewise.
         static Look lookAt(float2 at, constant PortraitUniforms& p, sampler s, texture2d<float> base,
                            texture2d<float> m0, texture2d<float> m1, texture2d<float> m2, texture2d<float> m3,
-                           texture2d<float> halfShut, texture2d<float> shut, texture2d_array<float> moves) {
+                           texture2d<float> halfShut, texture2d<float> shut, texture2d<float> smiling,
+                           texture2d_array<float> moves) {
             float2 f0 = flowAt(moves, p, at, p.mouthLayers.x), f1 = flowAt(moves, p, at, p.mouthLayers.y);
             float2 f2 = flowAt(moves, p, at, p.mouthLayers.z), f3 = flowAt(moves, p, at, p.mouthLayers.w);
             float2 flow = f0 * p.mouth.x + f1 * p.mouth.y + f2 * p.mouth.z + f3 * p.mouth.w;
+            float2 fm = float2(0.0);
+            if (p.extras.w > 0.0) {
+                fm = flowAt(moves, p, at, p.extras.z);
+                flow = mix(flow, fm, p.extras.w);
+            }
             float band = 0.0;
             float2 fh = float2(0.0), fs = float2(0.0);
             if (p.lid > 0.0) {
                 band = softBand(at.y, p.eyes.y, p.eyes.w, 0.03) * softBand(at.x, p.eyes.x, p.eyes.z, 0.04);
-                fh = flowAt(moves, p, at, p.lidLayers.x);
-                fs = flowAt(moves, p, at, p.lidLayers.y);
+                fh = flowAt(moves, p, at, p.extras.x);
+                fs = flowAt(moves, p, at, p.extras.y);
                 float2 lids = p.lid < 0.5 ? mix(flow, fh, p.lid * 2.0) : mix(fh, fs, p.lid * 2.0 - 1.0);
                 flow = mix(flow, lids, band);
             }
@@ -234,6 +240,7 @@ enum HoloShaders {
             float2 scale = 1.0 / p.patch.zw;
             look.colour = m0.sample(s, r - f0 * scale).rgb * p.mouth.x + m1.sample(s, r - f1 * scale).rgb * p.mouth.y
                         + m2.sample(s, r - f2 * scale).rgb * p.mouth.z + m3.sample(s, r - f3 * scale).rgb * p.mouth.w;
+            if (p.extras.w > 0.0) { look.colour = mix(look.colour, smiling.sample(s, r - fm * scale).rgb, p.extras.w); }
             if (p.lid > 0.0) {
                 float3 halfway = halfShut.sample(s, r - fh * scale).rgb;
                 float3 lids = p.lid < 0.5 ? mix(look.colour, halfway, p.lid * 2.0)
@@ -252,7 +259,8 @@ enum HoloShaders {
                                          texture2d_array<float> flows [[texture(8)]],
                                          texture2d<float> features [[texture(9)]],
                                          texture2d_array<float> moves [[texture(10)]],
-                                         texture2d<float> relief [[texture(11)]]) {
+                                         texture2d<float> relief [[texture(11)]],
+                                         texture2d<float> smiling [[texture(12)]]) {
             constexpr sampler s(filter::linear, address::clamp_to_edge);
             const float3 luma = float3(0.299, 0.587, 0.114);
             float2 uv = in.uv * p.fit.xy + p.fit.zw;
@@ -274,7 +282,7 @@ enum HoloShaders {
             // photograph shows.
             float3 rgb = float3(0.0);
             float alpha = 0.0;
-            Look look = lookAt(at, p, s, base, m0, m1, m2, m3, halfShut, shut, moves);
+            Look look = lookAt(at, p, s, base, m0, m1, m2, m3, halfShut, shut, smiling, moves);
             float3 here = look.colour;
             float2 rest = look.rest;
             float lit = saturate(dot(here, luma));
