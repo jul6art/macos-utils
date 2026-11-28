@@ -397,6 +397,9 @@ tools/portraits/
                        and the whole portrait turned over a grid of poses (yaw −15° to 15° by 5°, pitch −6°
                        to 6° by 3°)
   package.py           the expressions enlarged again and pasted back, the matte, the flows, the index
+  inside.py            the mouth's inside: where each expression's lies (LivePortrait's 203 landmarks give
+                       the inner lips, GrabCut sets them on the picture), and the widest open one's teeth
+                       and tongue, as two layers; each expression's jaw
   hologram.py          the expressions' flows to the face at rest; the features' lines (the photograph's edges
                        where the landmarks put the eyes, the brows and the lips); the relief, from Depth
                        Anything V2 Small's depth of the portrait (§ 8.3)
@@ -410,7 +413,7 @@ a free tool run at home is), Real-ESRGAN's x4plus weights (BSD-3), Depth Anythin
 (Apache-2.0), and a Python 3.12 environment for them.
 `make.sh`'s header lists what to fetch and from where.
 
-**What a portrait holds** (`Resources/Faces/<id>/`, about 4 MB):
+**What a portrait holds** (`Resources/Faces/<id>/`, about 4.5 MB):
 - `base.jpg`, the enlarged portrait (1212 × 1008), frontal, mouth closed;
 - 27 expressions (`o<open>r<round>.jpg`, `half.jpg`, `blink.jpg`, `smile.jpg`): the face re-drawn, over the moving face
   only (its jaw's way down included, faded out around it), a third of the portrait;
@@ -423,7 +426,10 @@ a free tool run at home is), Real-ESRGAN's x4plus weights (BSD-3), Depth Anythin
   value every 6 pixels, smoothed), over the moving face only: each expression was enlarged on its own, and
   the hair's grain differs from one to the next;
 - `relief.png`, the surface's normals (half the portrait's size);
-- `portrait.json`: the grids, the eyes' band, the head's box (hair to chin), the flows' sizes.
+- `cavity.png`, `upper.png`, `lower.jpg`, over the mouth's box: where each expression's mouth is open, one
+  layer under the other; the upper teeth, and the lower teeth and the tongue, of the widest open expression;
+- `portrait.json`: the grids, the eyes' band, the head's box (hair to chin), the flows' sizes, the mouth's
+  box, each expression's jaw.
 
 **How a frame is drawn** (`PortraitHead`, § 8.2): the mouth's state (`jawOpen` for the opening,
 `mouthFunnel` for the roundness) picks the four expressions around it and their weights; the lids
@@ -439,6 +445,15 @@ their pictures showed two mouths at once whenever it went from one to the next: 
 (`expressions.bin`): the frame moves the face at rest by the flows mixed as the expressions' weights, and
 brings each expression onto that one shape before mixing their colours. Between two openings, the lips slide
 from one to the other.
+
+**One inside, behind the lips.** LivePortrait draws each expression's teeth and tongue anew: a row of teeth
+in one, two in the next, a tongue in a third. Mixed, even on one shape, they came and went as the mouth
+moved (2026-11-28). Each expression now brings its lips only (`cavity.png` cuts out its own inside, and
+the expression's flow there is taken from the lips around), and the frame shows the face's one inside
+behind them: the widest open expression's upper teeth, still, as on the skull, in front of its lower teeth
+and tongue, which go down with the jaw (the lower lip's middle, each expression's `jaw`, mixed as the
+expressions are). Where the widest open mouth shows nothing, the mouth's own shadow. A slightly open mouth
+shows the upper teeth's edges; wide open, both rows and the tongue; never a tooth that comes and goes.
 
 **The mouth's pace.** Followed as is, the animator's mouth changed direction eight or nine times a second;
 measured with Vision on LivePortrait's clips of people speaking, a person's changes five to eight times, and
@@ -698,9 +713,9 @@ the same gate.
 - **Analysis**: on synthetic signals (vowels synthesised with known formants, fricative noises, silences
   and bursts). F1, F2, F0 and the detection of closures are checked.
 - **Animation**: mapping and springs, deterministically, with a fixed seed.
-- **Portraits**: each portrait of `Resources/Faces` loads, with its 27 expressions, its matte and its 35
-  flows, under 8 MB; a mouth at rest shows the closed expression, speaking opens it and a round vowel rounds
-  it; every frame's weights add up to one; the face turns towards the viewer with the 3D head's signs; the
+- **Portraits**: each portrait of `Resources/Faces` loads, with its 27 expressions, its matte, its 35
+  flows and its mouth's inside, under 8 MB; a mouth at rest shows the closed expression, speaking opens it
+  and a round vowel rounds it, the jaw going down as they mix; every frame's weights add up to one; the face turns towards the viewer with the 3D head's signs; the
   lids; the portrait fills the window's height.
 - **Ring buffer**: concurrently, producer against consumer.
 - **File mode**: Visage reads an audio file instead of an app. It serves tuning without an AI, demos, and

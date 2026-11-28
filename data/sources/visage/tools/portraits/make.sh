@@ -8,7 +8,8 @@
 #
 # Needs, in ${VISAGE_LAB:-~/.cache/visage-lab} (about 1.7 GB, deletable once the faces are made):
 #   code/                     LivePortrait (github.com/KwaiVGI/LivePortrait, MIT), its human weights in
-#                             code/pretrained_weights (huggingface.co/KlingTeam/LivePortrait: liveportrait/, insightface/)
+#                             code/pretrained_weights (huggingface.co/KlingTeam/LivePortrait: liveportrait/, insightface/);
+#                             its 203 landmarks (liveportrait/landmark.onnx) find the inner lips (inside.py)
 #   esrgan/RealESRGAN_x4plus.pth   Real-ESRGAN (github.com/xinntao/Real-ESRGAN releases, BSD-3)
 #   depth/                    Depth Anything V2 Small (Apache-2.0): its code's depth_anything_v2/ in depth/code
 #                             (github.com/DepthAnything/Depth-Anything-V2), its weights depth_anything_v2_vits.pth
@@ -54,4 +55,5 @@ echo "==> Enlarging the expressions";
 echo "==> Packaging";
 rm -rf "${OUT}";
 "${PY}" "${DIR}/package.py" "${WORK}" "${OUT}";
+"${PY}" "${DIR}/inside.py" "${WORK}" "${OUT}" "${LAB}/code";
 "${PY}" "${DIR}/hologram.py" "${WORK}" "${OUT}" "${LAB}/depth";

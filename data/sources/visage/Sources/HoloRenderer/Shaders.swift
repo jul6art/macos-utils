@@ -182,6 +182,8 @@ enum HoloShaders {
             float4 flowBox;      // where the expressions' flows lie: x0, y0, x1, y1
             float4 colour;       // the hologram's colour
             float4 roll;         // cos, sin of the tilt; its pivot (zw)
+            float4 mouthBox;     // where the mouth's inside lies: x0, y0, x1, y1
+            float4 inside;       // the jaw, the inside's own jaw, the expressions' count
             float lid;           // 0 open, 0.5 half shut, 1 shut
             float realism;       // 0 the hologram's points, 1 the photograph
             float opacity;       // a change of face fades it
@@ -204,15 +206,27 @@ enum HoloShaders {
         struct Look {
             float3 colour;
             float2 rest;         // the point of the face at rest it shows
+            float inside;        // how much of it is the mouth's inside
         };
+
+        /// How much of an expression's point (in the portrait's 0...1) is its mouth's inside: its layer of cavity.png.
+        static float cavityAt(texture2d<float> cavity, constant PortraitUniforms& p, float2 at, float layer) {
+            constexpr sampler z(filter::linear, address::clamp_to_zero);
+            float2 b = (at - p.mouthBox.xy) / (p.mouthBox.zw - p.mouthBox.xy);
+            if (any(b < 0.0) || any(b > 1.0)) { return 0.0; }
+            return cavity.sample(z, float2(b.x, (layer + b.y) / p.inside.z)).r;
+        }
 
         /// What a point of the frontal portrait shows (§ 8.1): the face at rest, moved by the expressions' flows mixed
         /// as their weights; each expression's colour is brought onto that one shape before they mix, so that a mouth
-        /// between two of them is one mouth, never two laid over each other. Then the lids, likewise.
+        /// between two of them is one mouth, never two laid over each other. Each brings its lips only: behind them,
+        /// the mouth's inside is the face's one, its upper teeth still, its lower teeth and tongue gone down with the
+        /// jaw, so that no tooth comes and goes from one expression to the next. Then the lids, likewise.
         static Look lookAt(float2 at, constant PortraitUniforms& p, sampler s, texture2d<float> base,
                            texture2d<float> m0, texture2d<float> m1, texture2d<float> m2, texture2d<float> m3,
                            texture2d<float> halfShut, texture2d<float> shut, texture2d<float> smiling,
-                           texture2d_array<float> moves) {
+                           texture2d_array<float> moves, texture2d<float> cavity, texture2d<float> upper,
+                           texture2d<float> lower) {
             float2 f0 = flowAt(moves, p, at, p.mouthLayers.x), f1 = flowAt(moves, p, at, p.mouthLayers.y);
             float2 f2 = flowAt(moves, p, at, p.mouthLayers.z), f3 = flowAt(moves, p, at, p.mouthLayers.w);
             float2 flow = f0 * p.mouth.x + f1 * p.mouth.y + f2 * p.mouth.z + f3 * p.mouth.w;
@@ -232,15 +246,33 @@ enum HoloShaders {
             }
             Look look;
             look.rest = at + flow;
+            look.inside = 0.0;
             if (!(all(at >= p.patch.xy) && all(at <= p.patch.xy + p.patch.zw))) {
                 look.colour = base.sample(s, look.rest).rgb;
                 return look;
             }
             float2 r = (look.rest - p.patch.xy) / p.patch.zw;
             float2 scale = 1.0 / p.patch.zw;
-            look.colour = m0.sample(s, r - f0 * scale).rgb * p.mouth.x + m1.sample(s, r - f1 * scale).rgb * p.mouth.y
-                        + m2.sample(s, r - f2 * scale).rgb * p.mouth.z + m3.sample(s, r - f3 * scale).rgb * p.mouth.w;
-            if (p.extras.w > 0.0) { look.colour = mix(look.colour, smiling.sample(s, r - fm * scale).rgb, p.extras.w); }
+            float4 a = float4(cavityAt(cavity, p, look.rest - f0, p.mouthLayers.x),
+                              cavityAt(cavity, p, look.rest - f1, p.mouthLayers.y),
+                              cavityAt(cavity, p, look.rest - f2, p.mouthLayers.z),
+                              cavityAt(cavity, p, look.rest - f3, p.mouthLayers.w));
+            float4 lips = p.mouth * (1.0 - a);
+            float3 face = m0.sample(s, r - f0 * scale).rgb * lips.x + m1.sample(s, r - f1 * scale).rgb * lips.y
+                        + m2.sample(s, r - f2 * scale).rgb * lips.z + m3.sample(s, r - f3 * scale).rgb * lips.w;
+            float cover = lips.x + lips.y + lips.z + lips.w;
+            float inside = dot(p.mouth, a);
+            if (p.extras.w > 0.0) {
+                float am = cavityAt(cavity, p, look.rest - fm, p.extras.z);
+                face = mix(face, smiling.sample(s, r - fm * scale).rgb * (1.0 - am), p.extras.w);
+                cover = mix(cover, 1.0 - am, p.extras.w);
+                inside = mix(inside, am, p.extras.w);
+            }
+            float2 box = p.mouthBox.zw - p.mouthBox.xy;
+            float4 still = upper.sample(s, (at - p.mouthBox.xy) / box);
+            float3 jaw = lower.sample(s, (at + float2(0.0, p.inside.y - p.inside.x) - p.mouthBox.xy) / box).rgb;
+            look.colour = mix(face / max(cover, 1e-3), mix(jaw, still.rgb, still.a), inside);
+            look.inside = inside;
             if (p.lid > 0.0) {
                 float3 halfway = halfShut.sample(s, r - fh * scale).rgb;
                 float3 lids = p.lid < 0.5 ? mix(look.colour, halfway, p.lid * 2.0)
@@ -260,7 +292,10 @@ enum HoloShaders {
                                          texture2d<float> features [[texture(9)]],
                                          texture2d_array<float> moves [[texture(10)]],
                                          texture2d<float> relief [[texture(11)]],
-                                         texture2d<float> smiling [[texture(12)]]) {
+                                         texture2d<float> smiling [[texture(12)]],
+                                         texture2d<float> cavity [[texture(13)]],
+                                         texture2d<float> upper [[texture(14)]],
+                                         texture2d<float> lower [[texture(15)]]) {
             constexpr sampler s(filter::linear, address::clamp_to_edge);
             const float3 luma = float3(0.299, 0.587, 0.114);
             float2 uv = in.uv * p.fit.xy + p.fit.zw;
@@ -282,7 +317,7 @@ enum HoloShaders {
             // photograph shows.
             float3 rgb = float3(0.0);
             float alpha = 0.0;
-            Look look = lookAt(at, p, s, base, m0, m1, m2, m3, halfShut, shut, smiling, moves);
+            Look look = lookAt(at, p, s, base, m0, m1, m2, m3, halfShut, shut, smiling, moves, cavity, upper, lower);
             float3 here = look.colour;
             float2 rest = look.rest;
             float lit = saturate(dot(here, luma));
@@ -293,10 +328,8 @@ enum HoloShaders {
                 // of them, bigger and brighter where the surface turns away (the contours, the nose's sides, the
                 // eyes' hollows, the lips, the hair's strands), few and dim where it faces the viewer. The eyes, the
                 // brows and the lips, which a relief hardly shows, are dotted along their lines (features.png).
-                // Inside an open mouth, where the face at rest would be stretched, no point shows.
-                float2 rx = dfdx(rest), ry = dfdy(rest), ax = dfdx(at), ay = dfdy(at);
-                float squeeze = abs(rx.x * ry.y - rx.y * ry.x) / max(abs(ax.x * ay.y - ax.y * ay.x), 1e-14);
-                float open = smoothstep(0.25, 0.6, squeeze);
+                // Inside an open mouth, no point shows.
+                float open = 1.0 - look.inside;
                 float2 grid = float2(p.aspect, 1.0);
                 float2 q = rest * grid * p.density;
                 float pixel = max(length(fwidth(q)), 1e-4);

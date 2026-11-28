@@ -35,11 +35,18 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
         /// y1, 0 to 1 of the portrait (the moving face only).
         public let expressionFlowSize: [Int]
         public let expressionFlowBox: [Float]
+        /// Where the mouth's inside lies (cavity.png, upper.png, lower.jpg): x0, y0, x1, y1, 0 to 1 of the portrait.
+        public let mouthBox: [Float]
+        /// How far each expression's jaw has gone down, below the face at rest's, in the portrait's heights: the
+        /// lower lip, in its middle. The inside's lower teeth go down with it.
+        public let jaw: [Float]
+        /// The jaw of the expression the inside comes from, the widest open.
+        public let insideJaw: Float
 
         public init(
             size: [Int], patch: [Int], open: [Float], round: [Float], yaw: [Float], pitch: [Float], flowSize: [Int],
             eyes: [Float], head: [Float], expressions: [String], expressionFlowSize: [Int],
-            expressionFlowBox: [Float]
+            expressionFlowBox: [Float], mouthBox: [Float], jaw: [Float], insideJaw: Float
         ) {
             self.size = size
             self.patch = patch
@@ -53,6 +60,9 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
             self.expressions = expressions
             self.expressionFlowSize = expressionFlowSize
             self.expressionFlowBox = expressionFlowBox
+            self.mouthBox = mouthBox
+            self.jaw = jaw
+            self.insideJaw = insideJaw
         }
     }
 
@@ -75,6 +85,8 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
         public var roll: Float
         /// How much of the smile's expression shows, over the mouth's.
         public var smile: Float = 0
+        /// How far the jaw has gone down (`Index.jaw`), as the expressions mix.
+        public var jaw: Float = 0
     }
 
     public let index: Index
@@ -91,6 +103,12 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
     let moves: MTLTexture
     /// The surface's normals (spec, § 8.3): the hologram's points light up where it turns away.
     let relief: MTLTexture
+    /// The mouth's inside (spec, § 8.1), one for the face, whatever the expression: where each expression's own
+    /// lies, one layer under the other; the upper teeth, still, and where they hide what lies behind (alpha); the
+    /// lower teeth and the tongue, which go down with the jaw.
+    let cavity: MTLTexture
+    let upper: MTLTexture
+    let lower: MTLTexture
 
     public var pointCount: Int { 0 }
     public var normals: [SIMD4<Float>] { [] }
@@ -121,6 +139,9 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
         matte = try image("matte.png")
         features = try image("features.png")
         relief = try image("relief.png")
+        cavity = try image("cavity.png")
+        upper = try image("upper.png")
+        lower = try image("lower.jpg")
 
         flows = try Self.flows(
             directory.appending(path: "flows.bin"), size: index.flowSize, layers: index.yaw.count * index.pitch.count,
@@ -231,7 +252,12 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
         ]
         // Speaking, the mouth's shapes come first: the smile shows only as it closes.
         let smiling = index.expressions.contains("smile") ? smile(pose) * (1 - min(state.x * 2, 1)) : 0
-        return Frame(mouth: mouth, lid: lid(pose), poses: poses, roll: pose.head.z, smile: smiling)
+        func jaw(_ expression: Int) -> Float { expression < index.jaw.count ? index.jaw[expression] : 0 }
+        let mouthJaw = mouth.reduce(0) { $0 + $1.weight * jaw($1.index) }
+        let smileJaw = index.expressions.firstIndex(of: "smile").map(jaw) ?? 0
+        return Frame(
+            mouth: mouth, lid: lid(pose), poses: poses, roll: pose.head.z, smile: smiling,
+            jaw: mouthJaw + (smileJaw - mouthJaw) * smiling)
     }
 
     /// How long the mouth takes to follow, in seconds (`damp`).

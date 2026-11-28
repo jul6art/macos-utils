@@ -23,7 +23,8 @@ struct PortraitTests {
         size: [100, 80], patch: [0, 0, 100, 80], open: [0, 1], round: [0, 1], yaw: [-10, 0, 10], pitch: [-5, 0, 5],
         flowSize: [8, 6], eyes: [0.2, 0.3, 0.8, 0.5], head: [0.25, 0.05, 0.75, 0.8],
         expressions: ["o0r0", "o0r1", "o1r0", "o1r1", "half", "blink", "smile"], expressionFlowSize: [8, 6],
-        expressionFlowBox: [0.2, 0.2, 0.8, 0.9])
+        expressionFlowBox: [0.2, 0.2, 0.8, 0.9], mouthBox: [0.35, 0.6, 0.65, 0.8],
+        jaw: [0, 0.01, 0.04, 0.03, 0, 0, 0.002], insideJaw: 0.04)
 
     private func pose(_ shapes: [(FaceShape, Float)] = [], head: SIMD3<Float> = .zero) -> FacePose {
         var pose = FacePose()
@@ -52,6 +53,11 @@ struct PortraitTests {
             #expect(head.features.width == index.size[0] / 2 && head.features.height == index.size[1] / 2, "\(id)")
             #expect(head.relief.width == head.features.width && head.relief.height == head.features.height, "\(id)")
             #expect(head.moves.width == index.expressionFlowSize[0] && index.expressionFlowBox.count == 4, "\(id)")
+            // The mouth's inside: one layer of cavity.png per expression, over the mouth's box, as its upper and
+            // lower teeth; a jaw for each expression, the widest open's the inside's.
+            #expect(head.cavity.height == head.upper.height * index.expressions.count, "\(id)")
+            #expect(head.upper.width == head.cavity.width && head.lower.width == head.upper.width, "\(id)")
+            #expect(index.jaw.count == index.expressions.count && index.jaw.contains(index.insideJaw), "\(id)")
             #expect(
                 index.expressions[Int(head.otherLayers.x)] == "half"
                     && index.expressions[Int(head.otherLayers.y)] == "blink"
@@ -74,6 +80,9 @@ struct PortraitTests {
         let halfway = PortraitHead.frame(index, pose: pose([(.jawOpen, 0.39)]), viewer: .zero)
         #expect(abs(weight(of: "o0r0", in: halfway.mouth) - 0.5) < 1e-4)
         #expect(abs(weight(of: "o1r0", in: halfway.mouth) - 0.5) < 1e-4)
+        // The jaw, for the inside's lower teeth: as the expressions mix.
+        #expect(rest.jaw == 0 && abs(wide.jaw - 0.04) < 1e-6 && abs(halfway.jaw - 0.02) < 1e-6)
+        #expect(abs(round.jaw - 0.03) < 1e-6)
     }
 
     @Test("every frame's weights add up to one and stay in the library, whatever the pose")
