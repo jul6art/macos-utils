@@ -8,6 +8,13 @@ public struct SmileReader: Sendable {
     public private(set) var smiling = false
     private var restWidth: Float?
     private var restLift: Float = 0
+    /// How many readings the smile has lasted.
+    private var held = 0
+
+    /// A smile held longer than this, in readings (six seconds), is the person's mouth at rest after all: a head
+    /// come closer or turned, a word held. Read as a smile for good, it was never learnt as the rest again, and
+    /// the face smiled back, teeth showing, without end (2026-11-29).
+    public static let longest = 60
 
     public init() {}
 
@@ -21,9 +28,18 @@ public struct SmileReader: Sendable {
         }
         let wider = width / max(rest, 1e-3)
         if smiling {
+            held += 1
+            if held >= Self.longest {
+                restWidth = width
+                restLift = lift
+                smiling = false
+                held = 0
+                return false
+            }
             smiling = wider > 1.04
         } else {
             smiling = wider > 1.08 && lift > restLift + 0.005
+            held = 0
         }
         if !smiling {
             // About five seconds of memory: a face that relaxes, a head that comes closer.

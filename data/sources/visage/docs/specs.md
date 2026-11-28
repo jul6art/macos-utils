@@ -297,10 +297,14 @@ the **gaze** (the eyes' rotation).
    the gaze, then the head, follow you. Nothing is recorded.
    - **Your smile and your wave** (camera option): Vision reads your lips and your hands ten times a second.
      A smile (the mouth wider than at your own rest, learnt over a few seconds, its corners lifted) is
-     answered after a beat with a smile, held as long as yours and a little longer. A wave (an open hand
-     raised to the shoulder's height or above, three fingers up, three readings out of six) is answered with
-     a broad smile held almost three seconds, the brows raised and a nod; the next one counts four seconds
-     later. Speaking, the face smiles only through its words
+     answered after a beat with a short smile, about two seconds whatever yours lasts, and none again for
+     fifteen seconds: Vision can take a word or a head come closer for a smile, and a face that answered
+     every smile it thought it saw, as long as it saw it, grinned on, teeth showing, at someone who did not
+     smile (2026-11-29). A "smile" seen six seconds on is your rest after all, learnt anew; a camera that
+     stops sending images (turned off, taken, the lid shut) sees nobody after a second and a half. A wave
+     (an open hand raised to the shoulder's height or above, three fingers up, three readings out of six) is
+     answered with a broad smile held almost three seconds, the brows raised and a nod; the next one counts
+     four seconds later. Speaking, the face smiles only through its words
      (`SmileReader`, `WaveReader`, `FaceAnimator.answer`).
 8. **Never mechanical**: coherent noise (simplex), drawn at random at every launch. Two blinks never fall at
    the same interval.

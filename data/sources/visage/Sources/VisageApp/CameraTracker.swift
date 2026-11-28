@@ -17,10 +17,13 @@ final class CameraTracker: NSObject, AVCaptureVideoDataOutputSampleBufferDelegat
     }
 
     /// Where the person is, seen from the screen (`position(of:)`); nil while none is seen, after a second and
-    /// a half.
-    var position: SIMD2<Float>? { lock.withLock { latest } }
+    /// a half, and as soon as the camera stops sending images (turned off, taken by another app, the lid
+    /// shut): what it saw last no longer holds, the face smiled on to a smile long gone (2026-11-29).
+    var position: SIMD2<Float>? { lock.withLock { seen } }
     /// Whether they smile (`SmileReader`).
-    var smiling: Bool { lock.withLock { smile.smiling && latest != nil } }
+    var smiling: Bool { lock.withLock { smile.smiling && seen != nil } }
+    /// Called under `lock`.
+    private var seen: SIMD2<Float>? { CACurrentMediaTime() - lastSeen > 1.5 ? nil : latest }
     /// When they last waved (`WaveReader`), on `CACurrentMediaTime`'s clock: each face answers each sign once.
     var lastWave: CFTimeInterval { lock.withLock { waved } }
 

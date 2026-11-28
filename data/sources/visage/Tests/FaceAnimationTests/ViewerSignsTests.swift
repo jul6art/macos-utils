@@ -21,6 +21,20 @@ struct ViewerSignsTests {
         #expect(!wider && smiling && lasting && !over)
     }
 
+    @Test("a smile that never ends is the person's rest after all: read so, the face stops smiling back")
+    func smileThatNeverEnds() {
+        var reader = SmileReader()
+        for _ in 0..<20 { _ = reader.read(width: 0.40, lift: 0.0) }
+        // A smile, then the mouth stays as wide (a head come closer): six seconds at most.
+        var seen: [Bool] = []
+        for _ in 0..<SmileReader.longest + 10 { seen.append(reader.read(width: 0.45, lift: 0.012)) }
+        #expect(seen.first == true && seen.last == false && seen.filter { $0 }.count == SmileReader.longest)
+        // Back to the old rest, then a real smile on it: seen again once the rest is learnt anew.
+        for _ in 0..<150 { _ = reader.read(width: 0.40, lift: 0.0) }
+        let again = reader.read(width: 0.45, lift: 0.012)
+        #expect(again)
+    }
+
     @Test("a raised open hand, seen three readings out of six, is one wave; the next counts four seconds later")
     func wave() {
         var reader = WaveReader()
@@ -36,7 +50,36 @@ struct ViewerSignsTests {
         #expect(again.firstIndex(of: true) == 41 && again.filter { $0 }.count == 1)
     }
 
-    @Test("the face smiles back after a beat, as long as the person does; a wave raises its brows")
+    @Test("the face smiles back after a beat, briefly, then not again for fifteen seconds: a misread one costs little")
+    func answerShortAndSeldom() {
+        let animator = FaceAnimator(seed: 1)
+        func run(_ frames: Int) -> (last: Float, broad: Int) {
+            var pose = FacePose()
+            var broad = 0
+            for _ in 0..<frames {
+                pose = animator.update(dt: frameTime, voice: nil, moment: .waiting)
+                if pose[.mouthSmileLeft] > 0.7 { broad += 1 }
+            }
+            return (pose[.mouthSmileLeft], broad)
+        }
+        let resting = run(60).last
+        // A smile seen for five seconds: the face's lasts between half a second and two and a half, then goes.
+        animator.viewerSmiles = true
+        let held = run(300)
+        #expect(held.broad > 30 && held.broad < 150 && held.last < resting + 0.05)
+        // Another smile seen four seconds later: let go.
+        animator.viewerSmiles = false
+        _ = run(120)
+        animator.viewerSmiles = true
+        #expect(run(120).broad == 0)
+        // Fifteen seconds after the first answer, a new smile is answered again.
+        animator.viewerSmiles = false
+        _ = run(600)
+        animator.viewerSmiles = true
+        #expect(run(90).broad > 0)
+    }
+
+    @Test("the face smiles back after a beat; a wave raises its brows")
     func answer() {
         let animator = FaceAnimator(seed: 1)
         var pose = FacePose()
