@@ -404,9 +404,6 @@ tools/portraits/
                        where the landmarks put the eyes, the brows and the lips); the relief, from Depth
                        Anything V2 Small's depth of the portrait, and the points' grid laid over it; the
                        face's skin (§ 8.3)
-  rings.py             the loops around the eyes and the mouth: how far each point lies from the feature's
-                       edge (LivePortrait's 203 landmarks), and where along the loop through it (§ 8.3)
-  marks.py             LivePortrait's 203 landmarks, for inside.py and rings.py
   make.sh              all of it, into Resources/Faces/<id>
 Resources/Faces/       the portraits, committed (faces.json lists them: id, name, gender)
 ```
@@ -431,7 +428,6 @@ a free tool run at home is), Real-ESRGAN's x4plus weights (BSD-3), Depth Anythin
   the hair's grain differs from one to the next;
 - `relief.png`, the surface's normals (half the portrait's size); `surface.bin`, the points' grid laid over
   it (a quarter of the size, half floats); `skin.png`, the face against the hair and the clothes;
-  `rings.bin`, the loops around the eyes and the mouth (a quarter of the size, over their box, half floats);
 - `cavity.png`, `upper.png`, `lower.jpg`, over the mouth's box: where each expression's mouth is open, one
   layer under the other; the upper teeth, and the lower teeth and the tongue, of the widest open expression;
 - `portrait.json`: the grids, the eyes' band, the head's box (hair to chin), the flows' sizes, the mouth's
@@ -544,16 +540,9 @@ photograph. 80 % at first launch.
   points, small and dim, where the face looks at the viewer, more, bigger and brighter on the contours, the
   nose's sides, the eyes' hollows, the lips (`relief.png`). The hair and the clothes keep fewer, dimmer
   (`skin.png`). The eyes, the brows and the lips, which a relief hardly shows, are beaded along their lines
-  (`features.png`, 115 per height). Around the eyes and the mouth, the heads' mesh ran in loops, as the
-  muscles that close them do, and its points drew them: the portrait's points lie on loops there instead of
-  the grid (`rings.bin`: each point's way out from the eye's or the outer lips' edge, LivePortrait's
-  landmarks rounded, and where along the loop through it; a loop d out is 2πd longer than its edge). Four
-  loops around an eye, from the lid to the brow and the cheekbone; around the mouth, five, to the nose and
-  the chin, and three or four on the lips, down to the line between them. A loop's points are about twice
-  closer along it than the loops are to one another, so that it reads as a loop; the nearer the feature,
-  the brighter. A point is round and at least a pixel and a half wide, whatever the window. The points ride
-  on the very shape the photograph shows (§ 8.1), so that the two never part between 0 % and 100 %; inside
-  an open mouth, none shows.
+  (`features.png`, 115 per height). A point is round and at least a pixel and a half wide, whatever the
+  window. The points ride on the very shape the photograph shows (§ 8.1), so that the two never part
+  between 0 % and 100 %; inside an open mouth, none shows.
 - **The blend**: the points fade as the photograph rises, in the hologram's colour first, then in its own; the
   halo, the scanlines, the flicker, the band and the plinth fade likewise.
 - **The point head** has no photograph: it ignores the gauge.

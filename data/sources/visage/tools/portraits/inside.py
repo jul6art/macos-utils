@@ -13,17 +13,30 @@ tongue, which go down with the jaw. Each expression keeps its lips: where its ow
   lower.jpg    over mouthBox: the lower teeth and the tongue, as the widest open expression shows them.
   portrait.json  mouthBox (x0, y0, x1, y1, 0 to 1 of the portrait), jaw (each expression's lower lip, in
                its middle, below the face at rest's, in the portrait's heights), insideJaw (the widest open expression's)."""
-import json, os, sys, cv2, numpy as np
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from marks import INNER, OUTER, runner
+import json, sys, cv2, numpy as np
 WORK, OUT, CODE = sys.argv[1:4]
+sys.path.insert(0, CODE)
+from src.utils.human_landmark_runner import LandmarkRunner
+model = LandmarkRunner(ckpt_path=f"{CODE}/pretrained_weights/liveportrait/landmark.onnx", onnx_provider="cpu")
 src = cv2.imread(f"{OUT}/base.jpg"); H, W = src.shape[:2]
 index = json.load(open(f"{OUT}/portrait.json"))
 x0, y0, w, h = index["patch"]
-landmarks = runner(WORK, (H, W), CODE)
+face = json.load(open(f"{WORK}/landmarks.json"))[0]
+def P(name):
+    return np.array([[x * W, (1 - y) * H] for x, y in face[name]], np.float32)
+# Where the model looks: the eyes, the nose, the mouth's corners, found by Vision on the face at rest.
+lips = P("outerLips")
+seed = np.stack([P("leftPupil").mean(0), P("rightPupil").mean(0), P("nose").mean(0),
+                 lips[lips[:, 0].argmin()], lips[lips[:, 0].argmax()]])
+if seed[0, 0] > seed[1, 0]: seed[[0, 1]] = seed[[1, 0]]
+def landmarks(image):
+    """Twice: the model frames the face better from its own landmarks than from Vision's five points (30 pixels
+    too high on the lips, the first time)."""
+    rgb = np.ascontiguousarray(image[..., ::-1])
+    return model.run(rgb, model.run(rgb, seed))
 # The lower lip's inner edge, in its middle, rides on the lower teeth: the jaw. (The chin's landmarks hardly
 # follow LivePortrait's jaw.)
-JAW = slice(101, 104)
+OUTER, INNER, JAW = slice(48, 84), slice(84, 108), slice(101, 104)
 def expression(name):
     image = src.copy(); image[y0:y0 + h, x0:x0 + w] = cv2.imread(f"{OUT}/{name}.jpg")
     return image
