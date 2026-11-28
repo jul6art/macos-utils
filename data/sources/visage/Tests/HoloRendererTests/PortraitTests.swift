@@ -21,7 +21,8 @@ struct PortraitTests {
     /// A small library: two openings, two roundnesses, a 3 × 3 grid of poses.
     private let index = PortraitHead.Index(
         size: [100, 80], patch: [0, 0, 100, 80], open: [0, 1], round: [0, 1], yaw: [-10, 0, 10], pitch: [-5, 0, 5],
-        flowSize: [8, 6], eyes: [0.2, 0.3, 0.8, 0.5], expressions: ["o0r0", "o0r1", "o1r0", "o1r1", "half", "blink"])
+        flowSize: [8, 6], eyes: [0.2, 0.3, 0.8, 0.5], head: [0.25, 0.05, 0.75, 0.8],
+        expressions: ["o0r0", "o0r1", "o1r0", "o1r1", "half", "blink"])
 
     private func pose(_ shapes: [(FaceShape, Float)] = [], head: SIMD3<Float> = .zero) -> FacePose {
         var pose = FacePose()
@@ -105,12 +106,21 @@ struct PortraitTests {
         #expect(PortraitHead.bracket([0, 1, 2], 1.5) == (1, 2, 0.5))
     }
 
-    @Test("the portrait fills the face's window in height, centred; a narrower one shows it whole across")
+    @Test("the head, hair included, fits the window: at most 62 % high and 80 % wide, centred, its top at 12 %")
     func fit() {
-        let own = HoloRenderer.portraitFit(viewport: SIMD2(420, 520), portrait: SIMD2(1212, 1008))
-        #expect(own.y == 1 && own.w == 0)
-        #expect(abs(own.x * 1212 / 1008 - 420.0 / 520.0) < 1e-4 && abs(own.z - (1 - own.x) / 2) < 1e-6)
-        let narrow = HoloRenderer.portraitFit(viewport: SIMD2(200, 520), portrait: SIMD2(1212, 1008))
-        #expect(narrow.y > 1)
+        let head = SIMD4<Float>(0.22, 0.0, 0.83, 0.91)
+        for viewport in [SIMD2<Float>(420, 520), SIMD2(200, 520), SIMD2(1200, 700)] {
+            let fit = HoloRenderer.portraitFit(viewport: viewport, portrait: SIMD2(1212, 1008), head: head)
+            // Where the head's corners land in the window: (uv - offset) / scale.
+            let scale = SIMD2(fit.x, fit.y)
+            let offset = SIMD2(fit.z, fit.w)
+            let topLeft = (SIMD2(head.x, head.y) - offset) / scale
+            let bottomRight = (SIMD2(head.z, head.w) - offset) / scale
+            #expect(bottomRight.y - topLeft.y <= 0.62 + 1e-4)
+            #expect(bottomRight.x - topLeft.x <= 0.8 + 1e-4)
+            #expect(abs((topLeft.x + bottomRight.x) / 2 - 0.5) < 1e-4)
+            #expect(abs(topLeft.y - 0.12) < 1e-4)
+            #expect(topLeft.x >= 0 && bottomRight.x <= 1, "the hair stays in the window")
+        }
     }
 }

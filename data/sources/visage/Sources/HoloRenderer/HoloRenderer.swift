@@ -297,7 +297,10 @@ public final class HoloRenderer: @unchecked Sendable {
             SIMD4(value(picks[0]), value(picks[1]), value(picks[2]), value(picks[3]))
         }
         var portraitUniforms = PortraitUniforms(
-            fit: Self.portraitFit(viewport: uniforms.viewport, portrait: size), patch: patch,
+            fit: Self.portraitFit(
+                viewport: uniforms.viewport, portrait: size,
+                head: SIMD4(index.head[0], index.head[1], index.head[2], index.head[3])),
+            patch: patch,
             eyes: SIMD4(index.eyes[0], index.eyes[1], index.eyes[2], index.eyes[3]),
             mouth: vector(frame.mouth) { $0.weight }, poseWeights: vector(frame.poses) { $0.weight },
             poseLayers: vector(frame.poses) { Float($0.index) }, colour: uniforms.colour,
@@ -316,13 +319,19 @@ public final class HoloRenderer: @unchecked Sendable {
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
     }
 
-    /// The frame's 0...1 to the portrait's (scale, offset): the portrait fills the frame's height, or its width
-    /// when the frame is narrower than the face's own window, as the 3D head did; centred.
-    static func portraitFit(viewport: SIMD2<Float>, portrait: SIMD2<Float>) -> SIMD4<Float> {
+    /// The frame's 0...1 to the portrait's (scale, offset): the head, hair included, at most 62 % of the frame's
+    /// height and 80 % of its width, its top 12 % below the frame's, centred across. The portrait's own edges fade
+    /// out in the shader: a still cut at the top of the hair, or the shoulders, never ends on a line.
+    static func portraitFit(viewport: SIMD2<Float>, portrait: SIMD2<Float>, head: SIMD4<Float>) -> SIMD4<Float> {
         let aspect = viewport.x / max(viewport.y, 1)
-        let zoom = min(1, aspect / frameAspect)
-        let scale = SIMD2<Float>(aspect / (portrait.x / portrait.y), 1) / zoom
-        return SIMD4(lowHalf: scale, highHalf: (SIMD2<Float>(1, 1) - scale) / 2)
+        let imageAspect = portrait.x / portrait.y
+        let size = SIMD2(head.z - head.x, head.w - head.y)
+        // The portrait's height, in heights of the frame.
+        let zoom = min(0.62 / size.y, 0.8 * aspect / (size.x * imageAspect))
+        let scale = SIMD2<Float>(aspect / (zoom * imageAspect), 1 / zoom)
+        // Where the portrait's top left corner lands in the frame.
+        let origin = SIMD2<Float>(0.5 - (head.x + head.z) / 2 / scale.x, 0.12 - head.y / scale.y)
+        return SIMD4(lowHalf: scale, highHalf: -origin * scale)
     }
 
     /// Renders one frame offscreen: snapshots, and the offline video.

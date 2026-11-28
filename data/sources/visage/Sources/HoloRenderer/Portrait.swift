@@ -27,12 +27,14 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
         public let flowSize: [Int]
         /// The eyes' band, where a blink lays the shut lids: x0, y0, x1, y1, 0 to 1 of the portrait, y down.
         public let eyes: [Float]
+        /// The head's box, hair included, down to the chin, likewise: the window frames it.
+        public let head: [Float]
         /// The expressions' names, as their files.
         public let expressions: [String]
 
         public init(
             size: [Int], patch: [Int], open: [Float], round: [Float], yaw: [Float], pitch: [Float], flowSize: [Int],
-            eyes: [Float], expressions: [String]
+            eyes: [Float], head: [Float], expressions: [String]
         ) {
             self.size = size
             self.patch = patch
@@ -42,6 +44,7 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
             self.pitch = pitch
             self.flowSize = flowSize
             self.eyes = eyes
+            self.head = head
             self.expressions = expressions
         }
     }
