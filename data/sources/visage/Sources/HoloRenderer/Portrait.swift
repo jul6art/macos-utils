@@ -73,6 +73,8 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
         public var poses: [Pick]
         /// The tilt, in radians, counter-clockwise on the screen.
         public var roll: Float
+        /// How much of the smile's expression shows, over the mouth's.
+        public var smile: Float = 0
     }
 
     public let index: Index
@@ -169,6 +171,12 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
         min(max(pose[.mouthFunnel] / 0.6, 0), 1)
     }
 
+    /// How much the face smiles, 0 to 1, beyond its rest (the portrait's own face, which a resting smile of 0.4
+    /// stands for): fully, as it answers a person's smile (`FaceAnimator.answeringSmile`).
+    public static func smile(_ pose: FacePose) -> Float {
+        min(max(((pose[.mouthSmileLeft] + pose[.mouthSmileRight]) / 2 - 0.45) / 0.4, 0), 1)
+    }
+
     /// How shut the lids are, 0 to 1, above their rest.
     public static func lid(_ pose: FacePose) -> Float {
         let closed = max(pose[.eyeBlinkLeft], pose[.eyeBlinkRight])
@@ -221,7 +229,9 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
             Pick(index: y.upper * columns + p.lower, weight: y.t * (1 - p.t)),
             Pick(index: y.upper * columns + p.upper, weight: y.t * p.t),
         ]
-        return Frame(mouth: mouth, lid: lid(pose), poses: poses, roll: pose.head.z)
+        // Speaking, the mouth's shapes come first: the smile shows only as it closes.
+        let smiling = index.expressions.contains("smile") ? smile(pose) * (1 - min(state.x * 2, 1)) : 0
+        return Frame(mouth: mouth, lid: lid(pose), poses: poses, roll: pose.head.z, smile: smiling)
     }
 
     /// How long the mouth takes to follow, in seconds (`damp`).
@@ -246,9 +256,10 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
     /// The images a lid shows: half shut, then shut.
     var halfShut: MTLTexture? { index.expressions.firstIndex(of: "half").map { expressions[$0] } }
     var shut: MTLTexture? { index.expressions.firstIndex(of: "blink").map { expressions[$0] } }
-    /// Their layers among the expressions' flows, or the first's.
-    var lidLayers: SIMD2<Float> {
-        SIMD2(
-            Float(index.expressions.firstIndex(of: "half") ?? 0), Float(index.expressions.firstIndex(of: "blink") ?? 0))
+    var smiling: MTLTexture? { index.expressions.firstIndex(of: "smile").map { expressions[$0] } }
+    /// The half-shut lids', the shut lids' and the smile's layers among the expressions' flows, or the first's.
+    var otherLayers: SIMD3<Float> {
+        func layer(_ name: String) -> Float { Float(index.expressions.firstIndex(of: name) ?? 0) }
+        return SIMD3(layer("half"), layer("blink"), layer("smile"))
     }
 }
