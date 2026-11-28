@@ -1,5 +1,5 @@
 """hologram.py <work dir> <package dir> <depth dir>: what the frames and the hologram's points need (spec, § 8.1,
-§ 8.3), from the package's images and the work's landmarks.
+§ 8.3), from the package's images (inside.py's cavity.png among them) and the work's landmarks.
   features.png     half the portrait's size: the lines along which the points dot the features. For each pixel,
                    the way to the nearest line, R across and G down, 0.5 + 0.5 × offset / 0.02 of the portrait's
                    width or height (0.02 at most), and B that line's strength, 0 farther than 0.02. The lines are
@@ -89,10 +89,24 @@ def box(a):
     padded = np.zeros((max(H, by1), max(W, bx1)) + a.shape[2:], a.dtype); padded[:H, :W] = a
     return cv2.resize(padded[by0:by1, bx0:bx1], (fw, fh), interpolation=cv2.INTER_AREA)
 moving = box(moving)
+# Inside the mouth (inside.py's cavity.png), the flow finds nothing to follow: the teeth have no place on the face
+# at rest. It is taken from the lips around, so that the inside goes where they go.
+cavity = cv2.imread(f"{OUT}/cavity.png", cv2.IMREAD_GRAYSCALE).astype(np.float32) / 255
+cw, ch = cavity.shape[1], cavity.shape[0] // len(index["expressions"])
+cx0, cy0 = int(round(index["mouthBox"][0] * W)), int(round(index["mouthBox"][1] * H))
+def hollow(f, k):
+    inside = np.zeros((H, W), np.float32); inside[cy0:cy0 + ch, cx0:cx0 + cw] = cavity[k * ch:(k + 1) * ch]
+    hole = cv2.dilate((inside > 0.3).astype(np.uint8), np.ones((5, 5), np.uint8)) > 0
+    if not hole.any():
+        return f
+    valid = (~hole).astype(np.float32)
+    around = cv2.GaussianBlur(f * valid[..., None], (0, 0), 0.05 * unit)
+    weight = cv2.GaussianBlur(valid, (0, 0), 0.05 * unit)
+    return np.where(hole[..., None], around / np.maximum(weight, 1e-6)[..., None], f)
 flows = np.zeros((len(index["expressions"]), fh, fw, 2), np.float32)
 for k, name in enumerate(index["expressions"]):
     expression = src.copy(); expression[y0:y0 + h, x0:x0 + w] = cv2.imread(f"{OUT}/{name}.jpg")
-    f = box(cv2.GaussianBlur(dis.calc(grey(expression), grey(src), None), (0, 0), 6))
+    f = box(cv2.GaussianBlur(hollow(dis.calc(grey(expression), grey(src), None), k), (0, 0), 6))
     flows[k, ..., 0] = f[..., 0] / W * moving; flows[k, ..., 1] = f[..., 1] / H * moving
 flows.astype("<f2").tofile(f"{OUT}/expressions.bin")
 index["expressionFlowSize"] = [int(fw), int(fh)]

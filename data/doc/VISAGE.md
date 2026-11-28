@@ -319,8 +319,9 @@ lids half and wholly shut, a smile, and the head turned over a grid of poses.
 [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) (BSD-3) enlarged them, and
 [Depth Anything V2 Small](https://github.com/DepthAnything/Depth-Anything-V2)
 (Apache-2.0) measured each face's relief for the hologram. Visage plays that
-small library, about 4 MB a face: it brings the expressions the voice asks for
-onto one shape, so that the mouth slides from one to the next, and warps it by
+small library, about 4.5 MB a face: it brings the expressions the voice asks for
+onto one shape, so that the mouth slides from one to the next, shows one set of
+teeth behind the lips, the lower ones going down with the jaw, and warps it by
 the pose the head is in. The app never runs the models.
 [tools/portraits/](/data/sources/visage/tools/portraits/) makes a face:
 
