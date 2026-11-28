@@ -12,6 +12,13 @@ public protocol HeadModel: AnyObject, Sendable {
     var pointScale: Float { get }
     /// Per point: the position (xyz) and the size (w), for this pose.
     func shape(_ pose: FacePose, time: Double) -> [SIMD4<Float>]
+    /// How much further ahead, in seconds, the face reads the voice: what its own smoothing of the mouth
+    /// delays it by.
+    var voiceLead: Double { get }
+}
+
+extension HeadModel {
+    public var voiceLead: Double { 0 }
 }
 
 /// The charter's point head (PointHead).

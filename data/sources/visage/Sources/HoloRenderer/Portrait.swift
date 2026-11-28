@@ -94,6 +94,8 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
     public var normals: [SIMD4<Float>] { [] }
     public var pointScale: Float { 1 }
     public func shape(_ pose: FacePose, time: Double) -> [SIMD4<Float>] { [] }
+    /// The mouth's damping delays it by about this much: the voice is read as much further ahead.
+    public var voiceLead: Double { 0.035 }
 
     public enum LoadError: Error {
         case unreadable(String)
@@ -194,10 +196,14 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
         return (lower, lower + 1, span > 0 ? (clamped - grid[lower]) / span : 0)
     }
 
-    /// What the library shows for `pose`, its head turned towards `viewer`.
-    public static func frame(_ index: Index, pose: FacePose, viewer: SIMD2<Float>) -> Frame {
-        let open = bracket(index.open, openness(pose))
-        let round = bracket(index.round, roundness(pose))
+    /// What the library shows for `pose`, its head turned towards `viewer`; the mouth's openness and roundness
+    /// as given (damped by `damp`), or the pose's own.
+    public static func frame(
+        _ index: Index, pose: FacePose, viewer: SIMD2<Float>, mouth: SIMD2<Float>? = nil
+    ) -> Frame {
+        let state = mouth ?? SIMD2(openness(pose), roundness(pose))
+        let open = bracket(index.open, state.x)
+        let round = bracket(index.round, state.y)
         func expression(_ o: Int, _ r: Int) -> Int { index.expressions.firstIndex(of: "o\(o)r\(r)") ?? 0 }
         let mouth = [
             Pick(index: expression(open.lower, round.lower), weight: (1 - open.t) * (1 - round.t)),
@@ -216,6 +222,25 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
             Pick(index: y.upper * columns + p.upper, weight: y.t * p.t),
         ]
         return Frame(mouth: mouth, lid: lid(pose), poses: poses, roll: pose.head.z)
+    }
+
+    /// How long the mouth takes to follow, in seconds (`damp`).
+    public static let mouthSmoothing: Float = 0.045
+
+    /// The mouth's openness and roundness, one step of a jaw with its weight (spec, § 8.1): critically damped,
+    /// it never overshoots. The animator's mouth, followed as is, changed direction eight or nine times a second
+    /// where a person's changes five to eight: a photograph showed every one. Damped, five, the peaks kept; it
+    /// lags by about 35 ms, which `voiceLead` makes up for. `dt` in seconds.
+    public static func damp(
+        _ value: SIMD2<Float>, velocity: SIMD2<Float>, towards target: SIMD2<Float>, dt: Float
+    ) -> (value: SIMD2<Float>, velocity: SIMD2<Float>) {
+        let omega = 2 / mouthSmoothing
+        let step = max(dt, 0)
+        let x = omega * step
+        let decay = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x)
+        let change = value - target
+        let push = (velocity + omega * change) * step
+        return (target + (change + push) * decay, (velocity - omega * push) * decay)
     }
 
     /// The images a lid shows: half shut, then shut.

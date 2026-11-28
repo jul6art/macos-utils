@@ -64,7 +64,8 @@ final class FaceDriver: NSObject, MTKViewDelegate {
                 HostClock.now + HostClock.hostTime(seconds: 1 / Double(max(view.preferredFramesPerSecond, 1)))
             let extraLatency = Double(model.extraLatencyMilliseconds) / 1000
             if let heard = capture.heardFrame(at: displayed, extraLatency: extraLatency) {
-                let ahead = heard + Double(model.anticipationMilliseconds) / 1000 * capture.sampleRate
+                let lead = Double(model.anticipationMilliseconds) / 1000 + renderer.model.voiceLead
+                let ahead = heard + lead * capture.sampleRate
                 // Never past the analysis: a sound passed through (Siri) gives it no lead to read ahead in.
                 frame = voice.frame(atHop: min(Int(ahead) / voice.hopFrames, voice.latestHop))
             }

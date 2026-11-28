@@ -429,8 +429,15 @@ their pictures showed two mouths at once whenever it went from one to the next: 
 (2026-11-28). Each expression's flow says where each of its points lies on the face at rest
 (`expressions.bin`): the frame moves the face at rest by the flows mixed as the expressions' weights, and
 brings each expression onto that one shape before mixing their colours. Between two openings, the lips slide
-from one to the other. The mouth keeps the animator's own pace, as the 3D heads did: eased on top of it,
-it lagged behind the voice.
+from one to the other.
+
+**The mouth's pace.** Followed as is, the animator's mouth changed direction eight or nine times a second;
+measured with Vision on LivePortrait's clips of people speaking, a person's changes five to eight times, and
+a photograph showed every extra one. The portrait's mouth is damped as a jaw with its weight
+(`PortraitHead.damp`: critically, in about 45 ms, never beyond its target): about five a second, the peaks
+kept. The damping delays it by about 35 ms, so a portrait reads the voice that much further ahead
+(`HeadModel.voiceLead`), live and in the file mode. Eased without that lead (2026-11-28), it lagged behind
+the voice. Its openings are a person's: a median of about 7 % of the face's height, as on the clips.
 
 **The mouth's shapes.** The model's own controls open the mouth (its lip ratio) and narrow it (its pursing),
 but never round it: the first portraits never said "o". The shapes are taken from people speaking
