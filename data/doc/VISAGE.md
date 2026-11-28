@@ -278,7 +278,7 @@ opens with a right click on the face.
 | **Conversation** | | whether your AI is listening to you right now |
 | | **Hear me through the microphone** | off by default. While your AI listens to you, Visage reads how loud your voice is, and nothing else. The face then nods at your pauses and thinks once your sentence ends |
 | | **Siri among the AIs** | off by default: shows Siri's card in *Connect my AI* (see *Or talk to Siri*) |
-| **Camera** | **Follow me with the camera** | off by default. The gaze rests on you and follows you, and the head turns a little as you move |
+| **Camera** | **Follow me with the camera** | off by default. The gaze rests on you and follows you, and the head turns a little as you move; smile, and it smiles back; wave, and it greets you |
 | **Window** | **Floating** | the default: transparent, above every window, on every desktop |
 | | **Classic** | a plain window with a title bar and a dark background, to share or record your screen |
 | **Sync** | **Delay** | 150 ms by default (80 to 300): how long the voice waits so the face can read ahead |
@@ -300,10 +300,11 @@ opens with a right click on the face.
 The faces
 ---------
 
-Two faces for now, Nova and Iris: invented people, drawn by an image generator,
-in the image of no one. Each speaks, blinks and turns its head as a real person
-would, with the beauty of its portrait. The realism gauge takes them from a
-hologram of light points to the photograph:
+Twenty faces, ten women and ten men named after stars: invented people, drawn
+by an image generator, in the image of no one. Each speaks, blinks, smiles and
+turns its head as a real person would, with the beauty of its portrait. The
+realism gauge takes them from a hologram of light points, lit by the face's
+relief as a sculpture would be, to the photograph:
 
 <p align="center">
     <img src="/data/doc/images/visage/faces.webp" alt="The faces as holograms" width="720">
@@ -314,10 +315,13 @@ A portrait-animation model,
 [LivePortrait](https://github.com/KwaiVGI/LivePortrait) (MIT), made each one's
 expressions once, from its still: the mouth from closed to wide open, smiling or
 round, its shapes ("a", "o", "ou", "i") measured on real people speaking, the
-lids half and wholly shut, and the head turned over a grid of poses.
-[Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) (BSD-3) enlarged them.
-Visage plays that small library, about 5 MB a face: it warps the expression the
-voice asks for by the pose the head is in. The app never runs the models.
+lids half and wholly shut, a smile, and the head turned over a grid of poses.
+[Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) (BSD-3) enlarged them, and
+[Depth Anything V2 Small](https://github.com/DepthAnything/Depth-Anything-V2)
+(Apache-2.0) measured each face's relief for the hologram. Visage plays that
+small library, about 4 MB a face: it brings the expressions the voice asks for
+onto one shape, so that the mouth slides from one to the next, and warps it by
+the pose the head is in. The app never runs the models.
 [tools/portraits/](/data/sources/visage/tools/portraits/) makes a face:
 
 ```shell
@@ -325,7 +329,7 @@ sh data/sources/visage/tools/portraits/make.sh data/sources/visage/tools/portrai
 sh data/sources/visage/tools/portraits/make.sh data/sources/visage/tools/portraits/sources/iris.png iris 0.16,0.38,1.0
 ```
 
-It needs the models and a Python environment for them, about 1.7 GB, listed in
+It needs the models and a Python environment for them, about 1.8 GB, listed in
 [make.sh](/data/sources/visage/tools/portraits/make.sh): only to make a face,
 and deletable afterwards. The faces' names and genders are in
 [faces.json](/data/sources/visage/Resources/Faces/faces.json).
@@ -402,8 +406,9 @@ Privacy
 * **The microphone option** reads your voice's level and nothing else, only
   while your AI has its own microphone open. It closes three seconds after your
   AI's.
-* **The camera option** finds where your face is, ten times a second, on the
-  Mac. Images are never kept, and the camera light stays on meanwhile.
+* **The camera option** finds where your face is, whether you smile and whether
+  you wave, ten times a second, on the Mac. Images are never kept, and the
+  camera light stays on meanwhile.
 
 Each access is a macOS permission you grant, and can withdraw, in System
 Settings → Privacy & Security.
