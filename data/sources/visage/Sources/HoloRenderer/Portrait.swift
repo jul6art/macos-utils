@@ -167,10 +167,14 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
         return (lower, lower + 1, span > 0 ? (clamped - grid[lower]) / span : 0)
     }
 
-    /// What the library shows for `pose`, its head turned towards `viewer`.
-    public static func frame(_ index: Index, pose: FacePose, viewer: SIMD2<Float>) -> Frame {
-        let open = bracket(index.open, openness(pose))
-        let round = bracket(index.round, roundness(pose))
+    /// What the library shows for `pose`, its head turned towards `viewer`; the mouth's openness and roundness
+    /// as given (eased by `ease`), or the pose's own.
+    public static func frame(
+        _ index: Index, pose: FacePose, viewer: SIMD2<Float>, mouth: SIMD2<Float>? = nil
+    ) -> Frame {
+        let state = mouth ?? SIMD2(openness(pose), roundness(pose))
+        let open = bracket(index.open, state.x)
+        let round = bracket(index.round, state.y)
         func expression(_ o: Int, _ r: Int) -> Int { index.expressions.firstIndex(of: "o\(o)r\(r)") ?? 0 }
         let mouth = [
             Pick(index: expression(open.lower, round.lower), weight: (1 - open.t) * (1 - round.t)),
@@ -189,6 +193,19 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
             Pick(index: y.upper * columns + p.upper, weight: y.t * p.t),
         ]
         return Frame(mouth: mouth, lid: lid(pose), poses: poses, roll: pose.head.z)
+    }
+
+    /// The mouth's openness and roundness, eased towards the pose's (spec, § 8.1): the animator's jaw follows
+    /// the voice in a few hundredths of a second, as a 3D head's lips can; on a photograph, every jump from one
+    /// shape to the next showed, the mouth chattering. It opens in about 90 ms and closes in 140; its roundness
+    /// takes about 160 ms. `dt` in seconds; nil `previous`, the first frame: the target itself.
+    public static func ease(_ previous: SIMD2<Float>?, towards target: SIMD2<Float>, dt: Float) -> SIMD2<Float> {
+        guard let previous else { return target }
+        func follow(_ value: Float, _ goal: Float, rise: Float, fall: Float) -> Float {
+            value + (goal - value) * (1 - exp(-max(dt, 0) / (goal > value ? rise : fall)))
+        }
+        return SIMD2(
+            follow(previous.x, target.x, rise: 0.09, fall: 0.14), follow(previous.y, target.y, rise: 0.16, fall: 0.16))
     }
 
     /// The images a lid shows: half shut, then shut.

@@ -414,6 +414,12 @@ never two poses laid over each other: laid over, they showed the eyes twice. The
 the neck. The model counts its angles the other way round from Visage, on both axes: `PortraitHead.angles`
 converts them, and a test pins the signs.
 
+**The mouth's pace.** The mouth's state is eased before it picks the expressions (`PortraitHead.ease`). The
+animator's jaw follows the voice within a few hundredths of a second, which a 3D head's lips can; on a
+photograph, every jump from one expression to the next showed, and the mouth chattered (2026-11-28). It opens
+in about 90 ms, closes in 140 and rounds in 160: about six changes of direction a second, the syllables',
+instead of eleven, for a fifth less opening at the widest.
+
 **The mouth's shapes.** The model's own controls open the mouth (its lip ratio) and narrow it (its pursing),
 but never round it: the first portraits never said "o". The shapes are taken from people speaking
 (`visemes.py`): the frames where their mouth is widest open, narrowest open ("o"), narrowest closed ("ou")

@@ -92,6 +92,20 @@ struct PortraitTests {
         #expect(frame.poses.first { $0.weight == 1 }?.index == 1 * 3 + 1)
     }
 
+    @Test("the mouth eases towards the voice's: slower than the jaw, opening faster than it closes")
+    func ease() {
+        let target = SIMD2<Float>(1, 1)
+        #expect(PortraitHead.ease(nil, towards: target, dt: 1 / 60) == target)
+        #expect(PortraitHead.ease(.zero, towards: target, dt: 0) == .zero)
+        let frame = PortraitHead.ease(.zero, towards: target, dt: 1 / 60)
+        #expect(frame.x > 0.1 && frame.x < 0.2 && frame.y > 0.05 && frame.y < frame.x)
+        let closing = PortraitHead.ease(SIMD2(1, 1), towards: .zero, dt: 1 / 60)
+        #expect(1 - closing.x < frame.x)
+        var mouth = SIMD2<Float>.zero
+        for _ in 0..<60 { mouth = PortraitHead.ease(mouth, towards: target, dt: 1 / 60) }
+        #expect(mouth.x > 0.99 && mouth.y > 0.99)
+    }
+
     @Test("the lids: open at rest, half shut halfway, shut in a blink")
     func lids() {
         #expect(PortraitHead.lid(pose([(.eyeBlinkLeft, FaceAnimator.restingLid)])) == 0)
