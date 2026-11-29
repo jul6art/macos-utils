@@ -469,8 +469,10 @@ tools/portraits/
                        face's skin (§ 8.3)
   make.sh              all of it, into Resources/Faces/<id>
   closelips.py         a bust's still with its lips shut (§ 8.4)
-  busts/<id>/          a bust's prompts: the person, the poses (§ 8.4)
-  bust.sh              the bust's poses, drawn then made portraits, into Resources/Faces/<id>/bust
+  busts/<id>/          a bust's prompts: the person, the poses, the gestures (§ 8.4)
+  gesture.py           a bust's clip made a gesture: the face's place on each frame, the body's flow, the matte
+  bust.sh              the bust's poses, drawn then made portraits, and its gestures, filmed then laid out, into
+                       Resources/Faces/<id>/bust
 Resources/Faces/       the portraits, committed (faces.json lists them: id, name, gender)
 ```
 
@@ -658,6 +660,39 @@ lists the poses, the first one at rest. The models live in `~/.cache/visage-lab`
 - **The frame.** A pose's `portrait.json` says its `frame`: the window frames the whole picture, as large as it
   can, centred both ways, rather than the head (§ 8.1, the frame); its edges fade out as a portrait's do.
 
+**The gestures** (`gestures.txt`, after the poses): a video model, Wan2.2-TI2V-5B (Apache-2.0, run in 8 bits on
+Apple's GPU by mlx-video), films two seconds of a pose's still moving, in the gesture's words (768 × 640, 24 frames
+a second, about 13 minutes); `gesture.py` makes the clip a gesture, into `bust/gestures/<name>`. Nova's: she lifts
+her head from her hand, her fingers move on her cheek, a wave, an explaining hand.
+
+- **The face drifts.** The model keeps the hand and the body, but it redraws the face as the expression changes:
+  a second in, it was someone else's (2026-11-29). Neither shorter clips (the drift follows the expression, not
+  the time) nor LivePortrait redrawing the still's face with each frame's movement (misplaced as soon as the head
+  moves much) held it. What holds is **the pose's own face, laid on each frame**: LivePortrait's 203 landmarks, on
+  the still and on each frame, give a similarity (place, size, tilt), smoothed over the frames; inside the face's
+  oval (the landmarks' hull as an ellipse, its edge softened), the still's face, around it the frame. In the app,
+  that face is the speaking one: the mouth, the lids and the smile go on over the gesture.
+- **There and back.** Played forward then backward (97 frames, 4 s), a gesture ends on its first frame, the
+  still itself: it leaves its pose and comes back to it, with no cut. It rises over the still's own picture in
+  0.3 s and fades back into it alike: the model's first frame, through its own encoder, is not quite the still.
+- **The body for the hologram.** Each frame's optical flow to the still (DIS, 64 × 53 as the poses' flows) says
+  where its points lie on the still: the hologram's points ride on the moving body as on the face (§ 8.3).
+- **The matte.** Vision's person, for each frame, under its picture in the same movie, twice as high: H.264 has
+  no alpha.
+- `<name>.json` holds the pose, the rate, the frames one way, each frame's face (the affine from its 0…1 to the
+  still's) and the oval; `<name>.bin`, the flows; `<name>.mp4`, the movie (about 1.2 MB a gesture).
+
+**How a gesture is drawn** (`Gesture`, `GesturePlayer`): its movie is decoded in order, onto the GPU, as its
+frames come (`AVAssetReader`, a Metal texture over each picture), never held whole: a hundred frames would take
+190 MB. The pose's portrait is drawn as ever, but under a gesture each point of the window reads the still where
+it lies on it: inside the oval by the face's affine, around it by the body's flow; the colour and the matte are
+the movie's around the oval, the speaking portrait's inside. The head's own movements (§ 7.2) and the viewer's
+parallax hold still under a gesture: the clip moves the head. A bust's pose never tilts its whole picture.
+
+**Changing poses** fades over 0.6 s, without the glitch of a change of face; the pose going stays longer under
+the one coming (1 − e² rather than 1 − e): the same person, mostly over herself, never turns half transparent.
+The portraits' mouth is damped once per frame, whichever portraits are drawn: two poses fading keep one mouth.
+
 ## 9. Window and settings
 
 ### 9.1 Two window modes
@@ -839,7 +874,10 @@ the same gate.
   coordinates, its matte, its 35 flows and its mouth's inside, under 8 MB; the lips pick the nearest key
   mouths (the rest at rest, one key on it, two halfway), the jaw going down as they mix; every frame's weights
   add up to one; the face turns towards the viewer with the 3D head's signs; the lids; the portrait fills the
-  window's height.
+  window's height; a bust's pose fills its own.
+- **Gestures**: there and back, the movie's frame and the frame one way it shows; the gesture rising over the
+  still and fading back into it; a gesture's index and flows, one per frame; a bust's poses fading one into the
+  next without the person turning half transparent.
 - **The learnt lips**: the app's network gives the training code's mouths on a probe sound, whatever the
   sample rate, and alike for a louder voice once its level is known (§ 6.3).
 - **Ring buffer**: concurrently, producer against consumer.

@@ -52,26 +52,35 @@ public final class HoloRenderer: @unchecked Sendable {
     public var model: HeadModel {
         didSet { outgoing = nil }
     }
-    /// The head fading out, and when it began to (the first frame drawn after the change).
-    private var outgoing: (model: HeadModel, start: Double?)?
-    /// The portrait's mouth, damped from frame to frame (`PortraitHead.damp`), and when it was.
-    private var portraitMouth: (portrait: ObjectIdentifier, value: SIMD8<Float>, velocity: SIMD8<Float>, time: Double)?
+    /// The head fading out, when it began to (the first frame drawn after the change), and whether a glitch opens
+    /// the change.
+    private var outgoing: (model: HeadModel, start: Double?, glitch: Bool)?
+    /// The portraits' mouth, damped from frame to frame (`PortraitHead.damp`), and when it was: one for whichever
+    /// portraits are drawn, as the lips the network reads are every portrait's. Two drawn at once, a bust's poses
+    /// as one fades into the next, keep the same mouth.
+    private var portraitMouth: (value: SIMD8<Float>, velocity: SIMD8<Float>, time: Double)?
+    /// The gesture a bust's pose makes (spec, § 8.4): its clip shows under the portrait's face, which speaks on it.
+    /// Set by the bust's driver for each frame; it applies to `model`, never to a head fading out.
+    public var gesture: GestureFrame?
 
     /// How long a change of face takes (spec, § 8.1: a fade, even while it speaks).
     public static let fadeDuration = 0.6
 
-    /// Changes the head over `fadeDuration`: the new one rises as the old one fades, after a brief glitch.
-    public func fade(to newModel: HeadModel) {
+    /// Changes the head over `fadeDuration`: the new one rises as the old one fades, after a brief glitch; a bust
+    /// changing poses (spec, § 8.4) fades without it.
+    public func fade(to newModel: HeadModel, glitch: Bool = true) {
         let old = model
         model = newModel
-        outgoing = (old, nil)
+        outgoing = (old, nil, glitch)
     }
 
-    /// How much of each head shows, `elapsed` seconds into a change.
-    static func fade(elapsed: Double) -> (incoming: Float, outgoing: Float) {
+    /// How much of each head shows, `elapsed` seconds into a change. A bust's poses are the same person, mostly
+    /// over each other: the pose going stays longer under the one coming (1 − e², not 1 − e), so that the person
+    /// never turns half transparent between the two.
+    static func fade(elapsed: Double, bust: Bool = false) -> (incoming: Float, outgoing: Float) {
         let progress = Float(min(max(elapsed / fadeDuration, 0), 1))
         let eased = progress * progress * (3 - 2 * progress)
-        return (eased, 1 - eased)
+        return (eased, bust ? 1 - eased * eased : 1 - eased)
     }
 
     private struct GPUPoint {
@@ -175,11 +184,13 @@ public final class HoloRenderer: @unchecked Sendable {
 
         var weights: (incoming: Float, outgoing: Float) = (1, 0)
         var elapsed = Double.infinity
+        var glitching = true
         if let change = outgoing {
             let start = change.start ?? time
             elapsed = time - start
-            weights = Self.fade(elapsed: elapsed)
-            outgoing = elapsed < Self.fadeDuration ? (change.model, start) : nil
+            glitching = change.glitch
+            weights = Self.fade(elapsed: elapsed, bust: !change.glitch)
+            outgoing = elapsed < Self.fadeDuration ? (change.model, start, change.glitch) : nil
         }
         let fadingOut = weights.outgoing > 0 ? outgoing?.model : nil
         reserve(points: model.pointCount + (fadingOut?.pointCount ?? 0))
@@ -216,7 +227,7 @@ public final class HoloRenderer: @unchecked Sendable {
             viewport: SIMD2(Float(width), Float(height)), time: Float(time), glow: pose.glow,
             flicker: settings.glitches ? Self.flicker(time) : 1,
             pointScale: Float(height) * 0.0062 * model.pointScale,
-            glitch: settings.glitches ? (elapsed < 0.1 ? 1 : Self.glitch(time)) : 0,
+            glitch: settings.glitches ? (elapsed < 0.1 && glitching ? 1 : Self.glitch(time)) : 0,
             projector: settings.projector ? 1 : 0,
             realism: model is PortraitHead ? settings.realism : 0,
             halo: settings.halo, scanlines: settings.scanlines, background: settings.background,
@@ -231,13 +242,16 @@ public final class HoloRenderer: @unchecked Sendable {
         light.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
         light.colorAttachments[0].storeAction = .store
         if let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: light) {
-            // The portraits first, the one fading out under the one coming in.
-            let portraits = [
-                (fadingOut as? PortraitHead, weights.outgoing), (model as? PortraitHead, weights.incoming),
+            // The portraits first, the one fading out under the one coming in; a gesture, on the one coming in.
+            let mouth = dampedMouth(towards: pose.mouth, time: time)
+            let portraits: [(PortraitHead?, Float, GestureFrame?)] = [
+                (fadingOut as? PortraitHead, weights.outgoing, nil),
+                (model as? PortraitHead, weights.incoming, gesture),
             ]
-            for case let (portrait?, opacity) in portraits where opacity > 0 {
+            for case let (portrait?, opacity, gesture) in portraits where opacity > 0 {
                 drawPortrait(
-                    portrait, pose: pose, settings: settings, opacity: opacity, uniforms: uniforms, encoder: encoder)
+                    portrait, pose: pose, mouth: mouth, gesture: gesture, settings: settings, opacity: opacity,
+                    uniforms: uniforms, encoder: encoder)
             }
             encoder.setVertexBuffer(pointBuffer, offset: 0, index: 0)
             encoder.setVertexBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 1)
@@ -278,6 +292,10 @@ public final class HoloRenderer: @unchecked Sendable {
         var roll: SIMD4<Float>
         var mouthBox: SIMD4<Float>
         var inside: SIMD4<Float>
+        var gesture: SIMD4<Float>
+        var faceX: SIMD4<Float>
+        var faceY: SIMD4<Float>
+        var oval: SIMD4<Float>
         var lid: Float
         var realism: Float
         var opacity: Float
@@ -288,25 +306,31 @@ public final class HoloRenderer: @unchecked Sendable {
         var lines: Float
     }
 
-    /// A portrait into the light buffer (spec, § 8.1): its expression and pose for `pose`, turned towards the
-    /// viewer, fitted to the frame as the 3D head was.
-    private func drawPortrait(
-        _ portrait: PortraitHead, pose: FacePose, settings: HoloSettings, opacity: Float, uniforms: Uniforms,
-        encoder: MTLRenderCommandEncoder
-    ) {
-        let index = portrait.index
-        let target = pose.mouth
-        let time = Double(uniforms.time)
-        let previous = portraitMouth.flatMap { $0.portrait == ObjectIdentifier(portrait) ? $0 : nil }
+    /// The portraits' mouth at `time`, damped once per frame however many portraits are drawn.
+    private func dampedMouth(towards target: SIMD8<Float>, time: Double) -> SIMD8<Float> {
+        if let previous = portraitMouth, previous.time == time { return previous.value }
         let mouth =
-            previous.map {
+            portraitMouth.map {
                 PortraitHead.damp(
                     $0.value, velocity: $0.velocity, towards: target, dt: Float(min(max(time - $0.time, 0), 0.1)))
             } ?? (target, .zero)
-        if previous?.time != time {
-            portraitMouth = (ObjectIdentifier(portrait), mouth.value, mouth.velocity, time)
-        }
-        let frame = PortraitHead.frame(index, pose: pose, viewer: settings.viewer, mouth: mouth.value)
+        portraitMouth = (mouth.value, mouth.velocity, time)
+        return mouth.value
+    }
+
+    /// A portrait into the light buffer (spec, § 8.1): its expression and pose for `pose`, turned towards the
+    /// viewer, fitted to the frame as the 3D head was. A bust's pose (spec, § 8.4) never tilts its whole picture;
+    /// under a gesture, its head holds still on the clip's, which moves it.
+    private func drawPortrait(
+        _ portrait: PortraitHead, pose: FacePose, mouth: SIMD8<Float>, gesture: GestureFrame?, settings: HoloSettings,
+        opacity: Float, uniforms: Uniforms, encoder: MTLRenderCommandEncoder
+    ) {
+        let index = portrait.index
+        let still = 1 - (gesture?.weight ?? 0)
+        var pose = pose
+        pose.head *= still
+        if index.frame != nil { pose.head.z = 0 }
+        let frame = PortraitHead.frame(index, pose: pose, viewer: settings.viewer * still, mouth: mouth)
         let size = SIMD2(Float(index.size[0]), Float(index.size[1]))
         let patch = SIMD4(
             Float(index.patch[0]) / size.x, Float(index.patch[1]) / size.y, Float(index.patch[2]) / size.x,
@@ -329,8 +353,16 @@ public final class HoloRenderer: @unchecked Sendable {
                 index.expressionFlowBox[3]), colour: uniforms.colour,
             roll: SIMD4(cos(frame.roll), sin(frame.roll), 0.5, 0.8),
             mouthBox: SIMD4(index.mouthBox[0], index.mouthBox[1], index.mouthBox[2], index.mouthBox[3]),
-            inside: SIMD4(frame.jaw, index.insideJaw, Float(index.expressions.count), index.tilt ?? 0), lid: frame.lid,
-            realism: settings.realism,
+            inside: SIMD4(frame.jaw, index.insideJaw, Float(index.expressions.count), index.tilt ?? 0),
+            gesture: SIMD4(
+                gesture?.weight ?? 0, Float(gesture?.frame ?? 0), gesture.map { $0.gesture.index.oval[4] } ?? 0, 0),
+            faceX: Self.face(gesture, row: 0), faceY: Self.face(gesture, row: 1),
+            oval: gesture.map {
+                SIMD4(
+                    $0.gesture.index.oval[0], $0.gesture.index.oval[1], $0.gesture.index.oval[2],
+                    $0.gesture.index.oval[3])
+            } ?? .zero,
+            lid: frame.lid, realism: settings.realism,
             opacity: opacity, glow: uniforms.glow, aspect: size.x / size.y, density: Self.portraitDensity,
             time: uniforms.time, lines: Self.portraitLines)
         encoder.setRenderPipelineState(portraitPipeline)
@@ -352,7 +384,20 @@ public final class HoloRenderer: @unchecked Sendable {
         encoder.setFragmentTexture(portrait.lower, index: 15)
         encoder.setFragmentTexture(portrait.surface, index: 16)
         encoder.setFragmentTexture(portrait.skin, index: 17)
+        // Without a gesture, its textures are the portrait's own: bound, never read.
+        encoder.setFragmentTexture(gesture?.picture ?? portrait.base, index: 18)
+        encoder.setFragmentTexture(gesture?.gesture.flows ?? portrait.flows, index: 19)
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+    }
+
+    /// A row of the affine taking the gesture's frame to its pose's still, where the face lies: a, b, c (`row` 0)
+    /// or d, e, f (1).
+    private static func face(_ gesture: GestureFrame?, row: Int) -> SIMD4<Float> {
+        guard let gesture, gesture.frame < gesture.gesture.index.faces.count else {
+            return row == 0 ? SIMD4(1, 0, 0, 0) : SIMD4(0, 1, 0, 0)
+        }
+        let affine = gesture.gesture.index.faces[gesture.frame]
+        return SIMD4(affine[3 * row], affine[3 * row + 1], affine[3 * row + 2], 0)
     }
 
     /// The hologram's points (spec, § 8.3), per height of the portrait, along its surface: about 13 pixels apart
