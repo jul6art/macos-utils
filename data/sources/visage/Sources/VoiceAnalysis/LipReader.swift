@@ -9,7 +9,9 @@ import Foundation
 /// In: the voice's log-mel spectrum, 80 bands from 50 Hz to 7.6 kHz, 25 ms windows every 10 ms, its power over the
 /// window's energy and the transform's length (no sample rate changes it), less the voice's level, then the
 /// corpus' mean and spread per band. The level, as one knows it live: it rises with the loud frames and falls
-/// slowly, the silences leaving it be (`Model.Level`; the training's own, tools/mouth/mouthlib.py).
+/// slowly, the silences leaving it be (`Model.Level`; the training's own, tools/mouth/mouthlib.py). Never below
+/// the quietest the corpus got (`Model.floor`): a synthetic voice falls as silent as no room ever is, and the
+/// network, which never heard such a silence, left the mouth open in it.
 /// The network: four dilated convolutions and a head; each output sees 500 ms of the past and 100 ms ahead, so
 /// it comes 100 ms after its hop. No model runtime: a few matrix products a hop, on any Mac.
 public final class LipReader {
@@ -23,6 +25,8 @@ public final class LipReader {
         public let ahead: Int
         public let outputs: Int
         public let level: Level
+        /// Per band, against the level: the corpus' quietest (its 1st percentile).
+        let floor: [Float]
         let mean: [Float]
         let spread: [Float]
         /// Per layer: weights [out][in × kernel], biases [out].
@@ -40,6 +44,7 @@ public final class LipReader {
             let bands, channels, kernel, past, ahead, outputs: Int
             let dilations: [Int]
             let level: Level
+            let floor: [Float]
         }
 
         /// Reads lips.json and lips.bin in `directory`.
@@ -63,6 +68,8 @@ public final class LipReader {
             ahead = header.ahead
             outputs = header.outputs
             level = header.level
+            guard header.floor.count == header.bands else { throw CocoaError(.fileReadCorruptFile) }
+            floor = header.floor
             mean = try take(bands)
             spread = try take(bands)
             var layers: [(weights: [Float], biases: [Float], inputs: Int)] = []
@@ -194,7 +201,9 @@ public final class LipReader {
         if energy > level - model.level.gate { level += (energy > level ? rise : fall) * (energy - level) }
         let shift = Float(level)
         var input = [Float](repeating: 0, count: model.bands)
-        for band in 0..<model.bands { input[band] = (mel[band] - shift - model.mean[band]) / model.spread[band] }
+        for band in 0..<model.bands {
+            input[band] = (max(mel[band] - shift, model.floor[band]) - model.mean[band]) / model.spread[band]
+        }
         // The network, one step: the first hop stands in for the past before it.
         if !started {
             started = true

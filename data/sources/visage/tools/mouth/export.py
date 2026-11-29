@@ -1,6 +1,6 @@
 """export.py <model dir> <mouths.npz> <out dir> <probe.json>: the network for the app (LipReader.swift).
 
-lips.json: its shape and the voice's level rule. lips.bin (float32): the bands' mean and spread, each layer's weights
+lips.json: its shape, the voice's level rule and the features' floor. lips.bin (float32): the bands' mean and spread, each layer's weights
 [out][in × kernel] and biases, the head's. The head gives the key mouths' coordinates directly: the lips it
 predicts, in the main modes, over the scale.
 
@@ -25,7 +25,8 @@ os.makedirs(OUT, exist_ok=True)
 np.concatenate([b.astype('<f4').ravel() for b in blobs]).tofile(f'{OUT}/lips.bin')
 json.dump(dict(bands=BANDS, channels=int(state[convs[0]].shape[0]), kernel=5, dilations=[1, 2, 4, 8], past=PAST,
                ahead=AHEAD, outputs=int(head_w.shape[0]),
-               level=dict(start=LEVEL0, gate=GATE, rise=RISE, fall=FALL)), open(f'{OUT}/lips.json', 'w'), indent=1)
+               level=dict(start=LEVEL0, gate=GATE, rise=RISE, fall=FALL), floor=[float(v) for v in n['floor']]),
+          open(f'{OUT}/lips.json', 'w'), indent=1)
 print('EXPORTED', os.path.getsize(f'{OUT}/lips.bin'), 'bytes', head_w.shape)
 
 def probe(seconds=1.2):
@@ -41,7 +42,7 @@ def probe(seconds=1.2):
     return np.round(x * 32767).astype('<i2')
 
 pcm = probe()
-mel = np.pad((features(pcm) - n['mu']) / n['sd'], ((PAST, AHEAD), (0, 0)), mode='edge')
+mel = np.pad((features(pcm, n['floor']) - n['mu']) / n['sd'], ((PAST, AHEAD), (0, 0)), mode='edge')
 net = Net(); net.load_state_dict(state); net.eval()
 with torch.no_grad(): lips = net(torch.from_numpy(mel.T[None]))[0].T.numpy() * n['ysd']
 mouth = (lips @ project.T)[:-AHEAD]

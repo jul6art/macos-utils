@@ -47,8 +47,17 @@ struct LipReaderTests {
                     + 2 * exp(-pow((frequency - 2600) / 300, 2))
                 value += sin(2 * .pi * frequency * time) / Double(harmonic) * resonance
             }
+            for (frequency, phase) in breath { value += 0.008 * sin(2 * .pi * frequency * time + phase) }
             return Float(value * 0.08) * gain
         }
+    }
+
+    /// A breath under the voice, as a room or a throat always has: 200 tones from 60 Hz to 7.5 kHz, the same at
+    /// every rate. Pure harmonics leave valleys no voice has, which the features' floor met at a different depth
+    /// at each rate.
+    private static let breath: [(Double, Double)] = (0..<200).map { index in
+        let x = Double(index) / 199
+        return (60 * pow(125, x) + 7 * sin(Double(index) * 12.9898), Double(index) * 2.399)
     }
 
     /// The largest gap, coordinate by coordinate, between two runs of mouths, from hop `from`.
