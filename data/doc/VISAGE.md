@@ -335,6 +335,9 @@ It needs the models and a Python environment for them, about 1.8 GB, listed in
 [make.sh](/data/sources/visage/tools/portraits/make.sh): only to make a face,
 and deletable afterwards. The faces' names and genders are in
 [faces.json](/data/sources/visage/Resources/Faces/faces.json).
+[tools/mouth/](/data/sources/visage/tools/mouth/) remakes the lips' network and
+the key mouths from the GRID corpus (about 4 GB for the speakers used, deletable
+afterwards too).
 
 How it works
 ------------
@@ -348,7 +351,7 @@ How it works
  │      │                                    │             │
  │      ▼ analysis, ahead of the sound       ▼             │
  │  energy, pitch, formants,           playback of the     │
- │  fricatives, closures               sound, delayed      │
+ │  fricatives, closures, lips         sound, delayed      │
  │      │                                    │             │
  │      ▼                                    │ speakers    │
  │  animation: 52 face weights,              │ or          │
@@ -366,11 +369,17 @@ form *before* the sound, as a real speaker's do, instead of always trailing
 behind it, which the eye catches at once. In a conversation, 150 ms more before
 the answer goes unnoticed.
 
-**No model, no network.** The voice is analysed with plain signal processing:
+**Light, and offline.** The voice is analysed with plain signal processing:
 energy and voicing, pitch (YIN), vowel formants (LPC), fricatives, lip and
-tongue closures. It works the same in any language and takes a few percent of
-one core. Each displayed frame is computed for the sample that will be heard
-when that frame shows, Bluetooth latency included (*Lip offset*).
+tongue closures. The lips are also read by a small network, 1.8 MB, learnt
+from people filmed speaking (the
+[GRID corpus](https://zenodo.org/records/3625687), by Martin Cooke, Jon Barker,
+Stuart Cunningham and Xu Shao, CC BY 4.0): every 10 ms it reads where their
+lips would be, opening, spreading, rounding and pressing as theirs did. It
+hears sounds, not words, and runs on every Mac, Intel included: a few matrix
+products, no model runtime, nothing sent anywhere. Each displayed frame is
+computed for the sample that will be heard when that frame shows, Bluetooth
+latency included (*Lip offset*).
 
 **Alive at rest.** Between sentences the face breathes, blinks, glances away
 and comes back, drifts a little, and now and then shows a micro-expression,

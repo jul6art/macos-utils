@@ -1,0 +1,20 @@
+{
+ "bands": 80,
+ "channels": 160,
+ "kernel": 5,
+ "dilations": [
+  1,
+  2,
+  4,
+  8
+ ],
+ "past": 50,
+ "ahead": 10,
+ "outputs": 6,
+ "level": {
+  "start": -12.0,
+  "gate": 6.0,
+  "rise": 0.2,
+  "fall": 3.0
+ }
+}

@@ -36,6 +36,8 @@ public final class VoiceAnalyzer: @unchecked Sendable {
 
     private var nextHop = 0
     private var profile = VoiceProfile()
+    /// The lips, from the voice (`LipReader.model`), when the app has the model.
+    private let lips: LipReader?
     private var lastFrontness: Float = 0.5
     private static let lpcOrder = 12
 
@@ -55,6 +57,7 @@ public final class VoiceAnalyzer: @unchecked Sendable {
         lpcWindow = Int(0.025 * lowRate)
         lpcHamming = vDSP.window(ofType: Float.self, usingSequence: .hamming, count: lpcWindow, isHalfWindow: false)
         pitchTracker = PitchTracker(sampleRate: lowRate)
+        lips = LipReader.model.map { LipReader(model: $0, sampleRate: sampleRate) }
 
         // Silence before the first sample, so the first hops have a past.
         let fullPad = fftSize
@@ -94,7 +97,7 @@ public final class VoiceAnalyzer: @unchecked Sendable {
 
     /// Runs out the last hops with silence, at the end of a file.
     public func finish() {
-        append([Float](repeating: 0, count: Int(0.1 * sampleRate)))
+        append([Float](repeating: 0, count: Int(0.2 * sampleRate)))
     }
 
     // MARK: - One hop
@@ -107,7 +110,8 @@ public final class VoiceAnalyzer: @unchecked Sendable {
         let lowNeeded = lowCentre - pitchTracker.window / 2 + pitchTracker.span
         let lpcNeeded = lowCentre + lpcWindow / 2
         let lowReceived = lowStart + low.count
-        return received >= centre + spectrum.size / 2 && lowReceived >= max(lowNeeded, lpcNeeded)
+        let lipsNeeded = hop * hopFrames + (lips?.windowLength ?? 0)
+        return received >= max(centre + spectrum.size / 2, lipsNeeded) && lowReceived >= max(lowNeeded, lpcNeeded)
     }
 
     private func analyse(hop: Int) {
@@ -195,6 +199,16 @@ public final class VoiceAnalyzer: @unchecked Sendable {
             frame, silent: silent, speechLevel: speechLevel, lowBand: lowBand, previousEnergy: previousEnergy)
         frames.append(frame)
         settle(at: frames.count - 1, speechLevel: speechLevel)
+        readLips(hop: hop)
+    }
+
+    /// The network reads the hop's window, and gives the mouth of the hop `ahead` before.
+    private func readLips(hop: Int) {
+        guard let lips else { return }
+        let mouth = full.withUnsafeBufferPointer { lips.read($0.baseAddress! + (hop * hopFrames - fullStart)) }
+        guard let mouth else { return }
+        let index = hop - lips.ahead - firstHop
+        if index >= 0, index < frames.count { frames[index].mouth = mouth }
     }
 
     private func classify(

@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import VoiceAnalysis
 
 /// Visage: a face for the voice of the AI app you already talk to (docs/specs.md).
 ///
@@ -14,6 +15,10 @@ enum VisageMain {
     @MainActor
     static func main() {
         let arguments = CommandLine.arguments
+        // The lips, read from the voice (spec, § 6.3): every analysis, live or of a file, uses the network.
+        if let resources = Bundle.main.resourceURL {
+            LipReader.model = try? LipReader.Model(directory: resources.appending(path: "Mouth"))
+        }
         if let index = arguments.firstIndex(of: "--snapshot"), index + 1 < arguments.count {
             exit(Snapshots.render(into: URL(fileURLWithPath: arguments[index + 1])))
         }

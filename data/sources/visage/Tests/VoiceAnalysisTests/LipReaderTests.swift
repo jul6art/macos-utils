@@ -1,0 +1,91 @@
+import Foundation
+import Testing
+
+@testable import VoiceAnalysis
+
+@Suite("Reading the lips from the voice")
+struct LipReaderTests {
+    private static let here = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+
+    /// The app's own network (Resources/Mouth).
+    private static let model = Result { try LipReader.Model(directory: here.appending(path: "../../Resources/Mouth")) }
+
+    /// tools/mouth/export.py's probe: a voice-like sound, and the mouth the training's code reads in it.
+    private struct Probe: Decodable {
+        let rate: Double
+        let samples: String
+        let mouth: [[Float]]
+    }
+
+    /// Each hop of `samples` through a reader, as the analysis feeds it, silence past the end: the mouth of
+    /// every hop of the sound, in order.
+    private static func read(_ samples: [Float], rate: Double, model: LipReader.Model) -> [[Float]] {
+        let reader = LipReader(model: model, sampleRate: rate)
+        let hop = Int((rate / 100).rounded())
+        let hops = samples.count / hop
+        let padded = samples + [Float](repeating: 0, count: reader.windowLength + hop * (model.ahead + 1))
+        var mouths: [[Float]] = []
+        padded.withUnsafeBufferPointer { buffer in
+            for index in 0..<(hops + model.ahead) {
+                if let mouth = reader.read(buffer.baseAddress! + index * hop) { mouths.append(mouth) }
+            }
+        }
+        return mouths
+    }
+
+    /// A 120 Hz voice whose resonances glide, at any rate: the same sound, sampled as each device would.
+    private static func voice(rate: Double, seconds: Double, gain: Float = 1) -> [Float] {
+        (0..<Int(seconds * rate)).map { index in
+            let time = Double(index) / rate
+            let f1 = 550 + 250 * sin(2 * .pi * 1.7 * time)
+            let f2 = 1600 + 600 * sin(2 * .pi * 1.1 * time + 1)
+            var value = 0.0
+            for harmonic in 1..<60 {
+                let frequency = 120 * Double(harmonic)
+                let resonance =
+                    0.2 + 4 * exp(-pow((frequency - f1) / 160, 2)) + 3 * exp(-pow((frequency - f2) / 220, 2))
+                    + 2 * exp(-pow((frequency - 2600) / 300, 2))
+                value += sin(2 * .pi * frequency * time) / Double(harmonic) * resonance
+            }
+            return Float(value * 0.08) * gain
+        }
+    }
+
+    /// The largest gap, coordinate by coordinate, between two runs of mouths, from hop `from`.
+    private static func gap(_ a: [[Float]], _ b: [[Float]], from: Int = 0) -> Float {
+        zip(a, b).dropFirst(from).map { zip($0, $1).map { abs($0 - $1) }.max() ?? 0 }.max() ?? 0
+    }
+
+    @Test("The app reads the lips as the training's code does")
+    func parity() throws {
+        let model = try Self.model.get()
+        let probe = try JSONDecoder().decode(
+            Probe.self, from: Data(contentsOf: Self.here.appending(path: "lips-probe.json")))
+        let bytes = try #require(Data(base64Encoded: probe.samples))
+        let samples = bytes.withUnsafeBytes {
+            $0.bindMemory(to: Int16.self).map { Float(Int16(littleEndian: $0)) / 32768 }
+        }
+        let mouths = Self.read(samples, rate: probe.rate, model: model)
+        #expect(mouths.count >= probe.mouth.count)
+        #expect(mouths.first?.count == model.outputs)
+        #expect(Self.gap(mouths, probe.mouth) < 0.001)
+    }
+
+    @Test("Every sample rate hears the same voice", arguments: [44_100.0, 48_000.0])
+    func sampleRates(_ rate: Double) throws {
+        let model = try Self.model.get()
+        let reference = Self.read(Self.voice(rate: 16_000, seconds: 1), rate: 16_000, model: model)
+        let other = Self.read(Self.voice(rate: rate, seconds: 1), rate: rate, model: model)
+        #expect(Self.gap(reference, other) < 0.3)
+    }
+
+    @Test("A louder voice opens the mouth alike, once its level is known")
+    func louder() throws {
+        let model = try Self.model.get()
+        // Both above a voice's usual level, where the level starts: it rises to theirs within a fifth of a second
+        // (a quieter voice's, it falls to in seconds), and from half a second on, the mouths are the same.
+        let loud = Self.read(Self.voice(rate: 16_000, seconds: 1.5, gain: 2), rate: 16_000, model: model)
+        let louder = Self.read(Self.voice(rate: 16_000, seconds: 1.5, gain: 4), rate: 16_000, model: model)
+        #expect(Self.gap(loud, louder, from: 50) < 0.15)
+    }
+}
