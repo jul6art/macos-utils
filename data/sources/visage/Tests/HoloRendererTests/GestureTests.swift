@@ -94,13 +94,13 @@ struct GestureTests {
     }
 
     @Test("a gesture's movie decodes in order onto the GPU: its picture over its matte, there and back")
-    func movie() throws {
+    func movie() async throws {
         guard let device = MTLCreateSystemDefaultDevice() else { return }
         let bust = try Bust(directory: Self.nova, device: device)
         #expect(bust.poses.count == 5 && bust.gestures.count == 4)
         #expect(bust.gesturePoses.allSatisfy { $0 < bust.poses.count })
         let gesture = try #require(bust.gestures.first)
-        let player = try GesturePlayer(gesture: gesture, device: device)
+        let player = try await GesturePlayer.open(gesture, device: device)
         let first = try #require(player.picture(0))
         #expect(first.width == gesture.index.size[0] && first.height == 2 * gesture.index.size[1])
         let last = 2 * gesture.index.frames - 2
