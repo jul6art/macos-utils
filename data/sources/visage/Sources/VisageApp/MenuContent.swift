@@ -50,6 +50,9 @@ private struct FaceMenu: View {
             ForEach(WindowMode.allCases) { Text($0.title).tag($0) }
         }
         FacePicker(slot: slot)
+        if FaceLibrary.hasBust(slot.faceID) {
+            Toggle("Bust", isOn: Binding(get: { slot.bust }, set: { slot.bust = $0 }))
+        }
         if model.slots.count > 1 {
             Button("Remove this face") { model.removeFace(slot) }
         }

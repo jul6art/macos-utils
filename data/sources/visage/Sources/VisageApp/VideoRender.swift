@@ -8,32 +8,37 @@ import UniformTypeIdentifiers
 import VoiceAnalysis
 
 /// `Visage --render <audio file> <video.mov> [<frames directory>] [--face <id>] [--realism <0-100>|<a-b>]
-/// [--mute]`:
+/// [--mute] [--bust]`:
 /// the offline render
 /// of the spec (§ 11.2). The face speaks the file at 60 frames a second, its mouth read 60 ms ahead of the
 /// sound, then the file's own sound is laid under the picture — unless `--mute`, for watching in an open
-/// office. With a frames directory, a PNG every half second too.
+/// office. With a frames directory, a PNG every half second too. With `--bust`, the face's bust (§ 8.4), its
+/// poses and gestures as its director makes them, in its own landscape frame.
 enum VideoRender {
     static let size = (width: 720, height: 900)
+    static let bustSize = (width: 960, height: 800)
     static let fps = 60
     static let anticipation = 0.06
 
+    @MainActor
     static func run(
         input: URL, output: URL, frames directory: URL?, face: String, realism: ClosedRange<Float>, mute: Bool,
-        backdrop: Int = 0
+        backdrop: Int = 0, bust: Bool = false
     )
         -> Int32
     {
         do {
             let analysis = try AudioFileAnalysis.analyse(input)
-            guard let renderer = HoloRenderer(model: FaceLibrary.model(id: face)) else {
+            let stage = bust ? FaceLibrary.bust(id: face).map { BustStage(bust: $0, seed: 1, live: false) } : nil
+            if bust, stage == nil { throw CocoaError(.fileReadNoSuchFile) }
+            guard let renderer = HoloRenderer(model: stage?.restingPose ?? FaceLibrary.model(id: face)) else {
                 throw CocoaError(.featureUnsupported)
             }
             let silent = output.deletingLastPathComponent().appending(path: ".\(UUID().uuidString).mov")
             defer { try? FileManager.default.removeItem(at: silent) }
             try writeVideo(
-                analysis: analysis, renderer: renderer, realism: realism, backdrop: backdrop, to: silent,
-                frames: directory)
+                analysis: analysis, renderer: renderer, stage: stage, realism: realism, backdrop: backdrop,
+                to: silent, frames: directory)
             if mute {
                 try? FileManager.default.removeItem(at: output)
                 try FileManager.default.copyItem(at: silent, to: output)
@@ -48,10 +53,12 @@ enum VideoRender {
         }
     }
 
+    @MainActor
     private static func writeVideo(
-        analysis: AudioFileAnalysis.Result, renderer: HoloRenderer, realism: ClosedRange<Float>, backdrop: Int,
-        to url: URL, frames directory: URL?
+        analysis: AudioFileAnalysis.Result, renderer: HoloRenderer, stage: BustStage?, realism: ClosedRange<Float>,
+        backdrop: Int, to url: URL, frames directory: URL?
     ) throws {
+        let size = stage == nil ? Self.size : Self.bustSize
         let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
         let input = AVAssetWriterInput(
             mediaType: .video,
@@ -86,6 +93,7 @@ enum VideoRender {
             let lips = heardHop >= 0 && heardHop < analysis.frames.count ? analysis.frames[heardHop].mouth : []
             let pose = animator.update(
                 dt: 1 / Double(fps), voice: voice, moment: moment, lips: lips.isEmpty ? nil : lips)
+            stage?.update(dt: 1 / Double(fps), aiVoiced: moment == .speaking, renderer: renderer)
             guard
                 let pixels = renderer.renderPixels(
                     pose: pose, time: time, settings: settings, width: size.width, height: size.height)

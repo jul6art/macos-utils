@@ -17,8 +17,9 @@ final class AppModel {
         didSet {
             guard selectedID != oldValue else { return }
             let id = selected.faceID
+            let bust = selected.showsBust
             Task {
-                let head = await Task.detached { FaceLibrary.model(id: id) }.value
+                let head = await Task.detached { FaceLibrary.head(id: id, bust: bust) }.value
                 previewDriver.renderer?.fade(to: head)
             }
         }
@@ -32,6 +33,10 @@ final class AppModel {
     var faceID: String {
         get { selected.faceID }
         set { selected.faceID = newValue }
+    }
+    var bust: Bool {
+        get { selected.bust }
+        set { selected.bust = newValue }
     }
     var realism: Double {
         get { selected.realism }
@@ -203,7 +208,8 @@ final class AppModel {
         if microphone { Task { await applyMicrophone() } }
         for slot in slots {
             slot.window.apply(slot.windowMode)
-            slot.window.resize(scale: slot.faceScale)
+            slot.window.resize(scale: slot.faceScale, bust: slot.showsBust)
+            if slot.showsBust { slot.loadFace() }
         }
         if !defaults.bool(forKey: Key.welcomed) {
             welcomeWindow.show()
@@ -284,7 +290,8 @@ final class AppModel {
         slots.append(slot)
         save()
         slot.window.apply(slot.windowMode)
-        slot.window.resize(scale: slot.faceScale)
+        slot.window.resize(scale: slot.faceScale, bust: slot.showsBust)
+        if slot.showsBust { slot.loadFace() }
         slot.window.placeBeside(selected.window)
         slot.show()
         showConnectWindow(for: slot)

@@ -34,6 +34,33 @@ enum FaceLibrary {
         return head
     }
 
+    /// Whether the face has a bust (spec, § 8.4): Faces/<id>/bust.
+    static func hasBust(_ id: String) -> Bool {
+        guard let url = directory?.appending(path: "\(id)/bust/bust.json") else { return false }
+        return FileManager.default.fileExists(atPath: url.path)
+    }
+
+    /// The face's bust, all its poses and gestures: about a second, off the main thread.
+    static func bust(id: String) -> Bust? {
+        guard hasBust(id), let url = directory?.appending(path: "\(id)/bust", directoryHint: .isDirectory),
+            let device = MTLCreateSystemDefaultDevice()
+        else { return nil }
+        return try? Bust(directory: url, device: device)
+    }
+
+    /// The head a face shows at rest: its portrait, or with `bust`, its bust's first pose alone (the settings'
+    /// preview). The portrait when it has no bust.
+    static func head(id: String, bust: Bool) -> HeadModel {
+        guard bust, hasBust(id), let url = directory?.appending(path: "\(id)/bust", directoryHint: .isDirectory),
+            let data = try? Data(contentsOf: url.appending(path: "bust.json")),
+            let first = (try? JSONDecoder().decode(Bust.Index.self, from: data))?.poses.first,
+            let device = MTLCreateSystemDefaultDevice(),
+            let pose = try? PortraitHead(
+                directory: url.appending(path: first, directoryHint: .isDirectory), device: device)
+        else { return model(id: id) }
+        return pose
+    }
+
     /// The face to show for a saved choice: the first portrait for one the app no longer has (the 3D heads
     /// before 0.3, spec, § 8.1).
     static func known(_ id: String?) -> String {

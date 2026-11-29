@@ -16,7 +16,7 @@
 #   body-venv/   Python 3.12 with mflux 0.24 (github.com/mflux-community/mflux, MIT): Qwen-Image-Edit on MLX
 #                and mlx-video (github.com/Blaizzy/mlx-video, MIT): Wan2.2 on MLX
 #   hf/          a Hugging Face cache holding Qwen/Qwen-Image-Edit-2511 (Apache-2.0), about 55 GB, run 4-bit, and
-#                Wan-AI/Wan2.2-TI2V-5B (Apache-2.0)
+#                Wan-AI/Wan2.2-TI2V-5B (Apache-2.0), about 30 GB
 #   models/wan22-ti2v-5b-q8   Wan2.2 converted for MLX, in 8 bits: python -m mlx_video.models.wan_2.convert
 #                --checkpoint-dir <its snapshot> --output-dir models/wan22-ti2v-5b-bf16, then again with
 #                --quantize-only --bits 8 into models/wan22-ti2v-5b-q8 (about 18 GB; 39 GB of memory while it runs)
