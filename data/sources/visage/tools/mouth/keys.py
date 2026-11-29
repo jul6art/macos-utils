@@ -17,23 +17,18 @@ speakers' own lips near it (their inner lips' gap over their mouth's width at re
 twice as far, 0.18 to 0.30 against 0.24 to 0.30 (2026-11-29)."""
 import glob, os, sys, numpy as np
 MOTION, OUT = sys.argv[1:3]
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from mouthlib import LIPS
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from mouthlib import LIPS, quiet
 G = os.path.expanduser('~/.cache/visage-lab/data/grid')
 K, M, ENLARGE, DRAWN = int(os.environ.get('K', 32)), 6, 1.25, 2.0
 rng = np.random.default_rng(0)
-
-def quiet(spk, name, frames):
-    """The frames 150 ms or more from any word (train.py's)."""
-    path = f'{G}/raw/align/alignments/{spk}/{name}.align'
-    words = [(int(a) / 25000, int(b) / 25000) for a, b, w in (l.split() for l in open(path)) if w != 'sil']
-    return np.array([all(not (a - 0.15 <= t < b + 0.15) for a, b in words) for t in np.arange(frames) / 25])
 
 D = []
 for spk in sorted(os.listdir(MOTION)):
     E, Q = [], []
     for f in sorted(glob.glob(f'{MOTION}/{spk}/*.npz')):
-        lips = np.load(f)['exp'][:, LIPS].reshape(-1, 18)
-        E.append(lips); Q.append(lips[quiet(spk, os.path.basename(f)[:-4], len(lips))])
+        d = np.load(f); lips = d['exp'][:, LIPS].reshape(-1, 18)
+        name = os.path.basename(f)[:-4]
+        E.append(lips); Q.append(lips[quiet(f'{G}/raw/align/alignments/{spk}/{name}.align', d['audio'], len(lips))])
     if E: D.append(np.concatenate(E) - np.median(np.concatenate(Q), 0))
 D = np.concatenate(D)
 u, s, vt = np.linalg.svd(D - D.mean(0), full_matrices=False)

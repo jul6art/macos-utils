@@ -11,19 +11,13 @@ os.makedirs(OUT, exist_ok=True)
 G = os.path.expanduser('~/.cache/visage-lab/data/grid')
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from mouthlib import *
-def align(spk, name):
-    path = f'{G}/raw/align/alignments/{spk}/{name}.align'
-    return [(int(a) / 25000, int(b) / 25000, w) for a, b, w in (l.split() for l in open(path))]
-
 def load(spk):
     clips = []
     for f in sorted(glob.glob(f'{MOTION}/{spk}/*.npz')):
         d = np.load(f); name = os.path.basename(f)[:-4]
         lips = d['exp'][:, LIPS].reshape(len(d['exp']), -1)
-        t = np.arange(len(lips)) / 25
-        words = align(spk, name)
-        quiet = np.array([all(not (a - 0.15 <= x < b + 0.15) for a, b, w in words if w != 'sil') for x in t])
-        clips.append(dict(name=name, mel=features(d['audio']), lips=lips, quiet=quiet, speech=spoken(d['audio']),
+        still = quiet(f'{G}/raw/align/alignments/{spk}/{name}.align', d['audio'], len(lips))
+        clips.append(dict(name=name, mel=features(d['audio']), lips=lips, quiet=still, speech=spoken(d['audio']),
                           opening=None if 'lmk' not in d else
                           np.linalg.norm(d['lmk'][:, 90].astype(np.float32) - d['lmk'][:, 102].astype(np.float32), axis=1)))
     rest = np.median(np.concatenate([c['lips'][c['quiet']] for c in clips]), axis=0)
