@@ -24,7 +24,8 @@ final class FaceSlot: Identifiable {
     var faceID: String {
         didSet {
             changed()
-            window.resize(scale: faceScale, bust: showsBust)
+            // Only a bust coming or going changes the window's shape: one sized by hand keeps its size.
+            if (bust && FaceLibrary.hasBust(oldValue)) != showsBust { window.resize(scale: faceScale, bust: showsBust) }
             loadFace()
         }
     }
@@ -32,6 +33,7 @@ final class FaceSlot: Identifiable {
     var bust: Bool {
         didSet {
             changed()
+            guard (oldValue && FaceLibrary.hasBust(faceID)) != showsBust else { return }
             window.resize(scale: faceScale, bust: showsBust)
             loadFace()
         }
