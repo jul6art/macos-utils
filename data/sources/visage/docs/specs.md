@@ -37,7 +37,7 @@ the portraits: invented people, as real as a photograph.
 | **Nothing leaves the Mac** | Visage opens no network connection. It sees no credential, no token, no text: only the sound of the chosen app. Claude Code's voice, the helper its plugin runs, reads only the sentence Claude Code's hook hands it (§ 4.4). |
 | **You believe it** | The sync, the lips' anticipation and the face's life come before everything else (§ 7). |
 | **A real hologram** | An effect built in layers, not a plain blue filter (§ 8.2). |
-| **A gift** | Code under MIT in `macos-utils`, faces made from CC0 assets and two CC-BY hairstyles. Everything Visage adds to the repository can be redistributed freely, with the credit those two require (`data/doc/VISAGE.md`). |
+| **A gift** | Code under MIT in `macos-utils`; faces made from CC0 assets and two CC-BY hairstyles, then portraits of invented people (2026-11-28); lips learnt from the GRID corpus, CC BY 4.0 (2026-11-29). Everything Visage adds to the repository can be redistributed freely, with the credit the CC-BY works require (`data/doc/VISAGE.md`). |
 | **Claude, ChatGPT, Claude Code** | One mechanism for all: Visage follows a sound, not an interface. Claude Code's sound is the Mac's voice, which its plugin has read its replies (§ 4.4). |
 
 ## 3. How it works
@@ -51,7 +51,7 @@ the portraits: invented people, as real as a photograph.
  │      │                                    │             │
  │      ▼ analysis "ahead"                   ▼             │
  │  energy, pitch, formants,           playback of the     │
- │  fricatives, closures               sound, delayed by D │
+ │  fricatives, closures, lips         sound, delayed by D │
  │      │                                    │             │
  │      ▼                                    │             │
  │  animation: 52 ARKit shapes,              │ speakers    │
@@ -274,6 +274,57 @@ report) and in the app.
 A multilingual phoneme recognition model (the wav2vec2 family), converted once to Core ML outside the app
 and run on the Neural Engine. It is a model file, not a code dependency. Its licence must allow
 redistribution in an MIT repository. The output stays the same (§ 7): the rest of the app does not change.
+
+### 6.3 The lips, learnt from people speaking (2026-11-29)
+
+**Why.** The rules of § 6.1 read a vowel's opening and roundness, the closures and the fricatives: a mouth that
+opened and shut in time, but not as a person's does ("the sync is good, the mouth's movements are not
+realistic", 2026-11-29). On 50 sentences of a speaker Visage never heard (GRID's s20), the portrait's opening
+followed the real lips' with a correlation of 0.57.
+
+**What.** A small network reads the lips from the voice (`LipReader`): four dilated convolutions, 160 channels,
+450,000 weights (1.8 MB, `Resources/Mouth`). Every 10 ms, it says where the mouth stands among the speaking mouth's
+six main modes, the space of the key mouths (`tools/portraits/mouths.npz`). Each mouth hears 500 ms of the voice
+before it and 100 ms after: it comes 100 ms late, within the delay D (§ 3). It runs hop by hop in the analysis'
+thread, with Accelerate: a few matrix products, no model runtime, on every Mac, Intel included. On the same 50
+sentences: **0.755**. Around the "b" and "p" of 299 words of sentences it never heard, the lips shut (within 15 %
+of their range from their lowest) on **82 %**, against 42 % with the rules and 95 % for the real lips.
+
+**Learnt from.** The GRID corpus (34 speakers filmed reading short English sentences, CC BY 4.0): three
+speakers, 2,470 sentences, about two hours. On each frame, LivePortrait's own lip keypoints (§ 8.1), against
+the speaker's rest (the median of their silent frames): what the network says is what LivePortrait draws,
+with nothing to convert. The spectrum is stretched or squeezed by up to 15 % (a longer or shorter vocal tract) and
+the level moved by ±4 dB, so that other voices sound like these. It never heard French: the sounds it hears
+are the same, but a French "u" was never shown to it.
+
+**In.** The log-mel spectrum: 80 bands from 50 Hz to 7.6 kHz, 25 ms windows every 10 ms, the power over the
+window's energy and the transform's length, which no sample rate changes (at 44.1 and 48 kHz, the mouth moves
+within 5 % of its range of where it moves at 16 kHz); less the voice's level. The level is one known live:
+from −12 (in nats, a voice's usual level), it rises with the loud frames in 0.2 s and falls in 3 s, a frame
+more than 6 below it (a silence) leaving it be. The training takes the same rule (`mouthlib.level`): the
+first network learnt a sentence's 95th percentile, which nothing live can know before the sentence ends.
+Settled, two voices 6 dB apart open the mouth alike; the analysis lives as long as the capture, so the level
+is learnt once.
+
+**Checked** (`LipReaderTests`): on a probe sound written by `export.py` (`lips-probe.json`), the app's lips
+are the training code's within 10⁻⁵; the sample rates and the level as above.
+
+**The chain**, outside the app, once (`tools/mouth`; the models and the data in `~/.cache/visage-lab`, the
+corpus deleted once the network is made):
+
+```
+tools/mouth/
+  extract-fast.py      for each GRID sentence, LivePortrait's motion frame by frame, and the sound (16 kHz)
+  extract.py           the same, with the 203 landmarks (the inner lips), slower: a tenth of the sentences
+  eval-lips.py         the yardstick: a speaker kept apart (s20), 50 sentences, their lips' real opening
+  mouthlib.py          what the scripts share: the features, the voice's level, the network
+  train.py             the network, about two minutes on Apple's GPU
+  eval.py              the rules (sim.py replays them from `Visage --analyse`) against the network, on the
+                       yardstick
+  keys.py              the key mouths, into tools/portraits/mouths.npz
+  export.py            Resources/Mouth: the weights, their head turned into the key mouths' coordinates, the
+                       level's rule; and the tests' probe
+```
 
 ## 7. Animation: what makes you believe it
 
@@ -668,7 +719,7 @@ links the app: fewer moving parts, and the repository's convention. Contents of 
 Sources/
   VisageApp/       SwiftUI + AppKit: the face's window (2 modes), menu bar, settings, "Connect my AI"
   AudioSource/     process discovery, Core Audio tap, ring buffer, delayed playback
-  VoiceAnalysis/   frames, energy, F0, LPC and formants, fricatives, closures, normalisation
+  VoiceAnalysis/   frames, energy, F0, LPC and formants, fricatives, closures, normalisation; the learnt lips
   FaceAnimation/   mapping to ARKit, anticipation, springs, prosody, states, gaze
   HoloRenderer/    the portraits and the point head, the hologram's layers and shaders, halo, parallax
   Shared/          host clock, the brand's geometry, what Visage shares with Claude Code's voice
@@ -676,10 +727,12 @@ Sources/
   VisageVoice/     visage-voice, Claude Code's voice (Contents/Helpers), and its embedded Info.plist
 Resources/
   Faces/           the portraits (one folder each) and faces.json, made by tools/portraits
+  Mouth/           the network that reads the lips from the voice, made by tools/mouth (§ 6.3)
   en.lproj/, fr.lproj/
 Tests/             one folder per module, and TestRunner.swift, the tests' entry point
 claude-code/       Claude Code's plugin: its hooks and bin/visage-hook (§ 4.4)
 tools/portraits/   the portraits' chain (§ 8.1)
+tools/mouth/       the learnt lips' chain (§ 6.3)
 tools/doc-images.sh  the pictures of data/doc/VISAGE.md, made with --snapshot and --render
 brand/             the brand kit (kit/) and the files it writes: logos, animations, icon
 pilot/             the pilot (lot 0)
@@ -733,6 +786,8 @@ the same gate.
   flows and its mouth's inside, under 8 MB; a mouth at rest shows the closed expression, speaking opens it
   and a round vowel rounds it, the jaw going down as they mix; every frame's weights add up to one; the face turns towards the viewer with the 3D head's signs; the
   lids; the portrait fills the window's height.
+- **The learnt lips**: the app's network gives the training code's mouths on a probe sound, whatever the
+  sample rate, and alike for a louder voice once its level is known (§ 6.3).
 - **Ring buffer**: concurrently, producer against consumer.
 - **File mode**: Visage reads an audio file instead of an app. It serves tuning without an AI, demos, and
   **offline video rendering** (`.mov` through AVAssetWriter), to compare two versions frame by frame. It
@@ -825,6 +880,8 @@ the same gate.
 - [LivePortrait](https://github.com/KwaiVGI/LivePortrait): portrait animation, MIT; its weights on
   [Hugging Face](https://huggingface.co/KlingTeam/LivePortrait).
 - [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN): image enlargement, BSD-3.
+- [The GRID audiovisual sentence corpus](https://zenodo.org/records/3625687): Martin Cooke, Jon Barker,
+  Stuart Cunningham and Xu Shao (2006), CC BY 4.0; the learnt lips' teacher (§ 6.3).
 - [MakeHuman — licence](https://static.makehumancommunity.org/about/license.html): CC0 assets, MPFB's code
   under GPL (the faces until 2026-11-28).
 - [MPFB 2.0.16 — release notes](https://static.makehumancommunity.org/mpfb/releases/release_2016.html):

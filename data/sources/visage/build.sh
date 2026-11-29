@@ -131,6 +131,8 @@ printf 'APPL????' > "${APP_DIR}/Contents/PkgInfo";
 cp -R "${SRC_DIR}"/Resources/*.lproj "${APP_DIR}/Contents/Resources/";
 # The faces, made by tools/portraits: one folder per portrait, and their list.
 cp -R "${SRC_DIR}/Resources/Faces" "${APP_DIR}/Contents/Resources/Faces";
+# The network that reads the lips from the voice (tools/mouth): its weights.
+cp -R "${SRC_DIR}/Resources/Mouth" "${APP_DIR}/Contents/Resources/Mouth";
 
 echo "==> Icon";
 # Drawn by code from the brand's geometry (docs/charter.md, § 2): the repository holds no bitmap.
