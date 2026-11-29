@@ -47,12 +47,15 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
         /// The face's own tilt, in radians, y down (a pose leaning on a hand): the jaw goes down along the face,
         /// not the portrait. None, or 0, for a face upright.
         public let tilt: Float?
+        /// The box the window frames whole, as `head`, when it is not the head: a bust's pose frames its whole
+        /// picture (spec, § 8.4). None for a portrait.
+        public let frame: [Float]?
 
         public init(
             size: [Int], patch: [Int], keys: [[Float]], yaw: [Float], pitch: [Float], flowSize: [Int],
             eyes: [Float], head: [Float], expressions: [String], expressionFlowSize: [Int],
             expressionFlowBox: [Float], mouthBox: [Float], jaw: [Float], insideJaw: Float, surfaceSize: [Int],
-            tilt: Float? = nil
+            tilt: Float? = nil, frame: [Float]? = nil
         ) {
             self.size = size
             self.patch = patch
@@ -70,6 +73,7 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
             self.insideJaw = insideJaw
             self.surfaceSize = surfaceSize
             self.tilt = tilt
+            self.frame = frame
         }
     }
 

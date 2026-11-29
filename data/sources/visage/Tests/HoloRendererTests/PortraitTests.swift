@@ -203,4 +203,24 @@ struct PortraitTests {
             #expect(topLeft.x >= 0 && bottomRight.x <= 1, "the hair stays in the window")
         }
     }
+
+    @Test("a bust's frame fits the window whole, as large as it can, centred both ways")
+    func bustFit() {
+        let frame = SIMD4<Float>(0, 0, 1, 1)
+        for viewport in [SIMD2<Float>(624, 520), SIMD2(420, 520), SIMD2(1600, 600)] {
+            let fit = HoloRenderer.portraitFit(
+                viewport: viewport, portrait: SIMD2(1152, 960), head: SIMD4(0.3, 0, 0.7, 0.5), frame: frame)
+            let scale = SIMD2(fit.x, fit.y)
+            let offset = SIMD2(fit.z, fit.w)
+            let topLeft = (SIMD2(frame.x, frame.y) - offset) / scale
+            let bottomRight = (SIMD2(frame.z, frame.w) - offset) / scale
+            #expect(topLeft.x >= -1e-4 && topLeft.y >= -1e-4 && bottomRight.x <= 1 + 1e-4 && bottomRight.y <= 1 + 1e-4)
+            #expect(abs(topLeft.x) < 1e-4 || abs(topLeft.y) < 1e-4, "as large as the window allows")
+            #expect(abs((topLeft + bottomRight).x / 2 - 0.5) < 1e-4 && abs((topLeft + bottomRight).y / 2 - 0.5) < 1e-4)
+        }
+        // The bust's own window, as wide as its pictures: they fill it.
+        let fit = HoloRenderer.portraitFit(
+            viewport: SIMD2(624, 520), portrait: SIMD2(1152, 960), head: SIMD4(0.3, 0, 0.7, 0.5), frame: frame)
+        #expect(abs(fit.x - 1) < 1e-4 && abs(fit.y - 1) < 1e-4 && abs(fit.z) < 1e-4 && abs(fit.w) < 1e-4)
+    }
 }

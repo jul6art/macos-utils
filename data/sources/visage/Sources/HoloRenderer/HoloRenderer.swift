@@ -317,7 +317,8 @@ public final class HoloRenderer: @unchecked Sendable {
         var portraitUniforms = PortraitUniforms(
             fit: Self.portraitFit(
                 viewport: uniforms.viewport, portrait: size,
-                head: SIMD4(index.head[0], index.head[1], index.head[2], index.head[3])),
+                head: SIMD4(index.head[0], index.head[1], index.head[2], index.head[3]),
+                frame: index.frame.map { SIMD4($0[0], $0[1], $0[2], $0[3]) }),
             patch: patch,
             eyes: SIMD4(index.eyes[0], index.eyes[1], index.eyes[2], index.eyes[3]),
             mouth: vector(frame.mouth) { $0.weight }, poseWeights: vector(frame.poses) { $0.weight },
@@ -362,10 +363,21 @@ public final class HoloRenderer: @unchecked Sendable {
 
     /// The frame's 0...1 to the portrait's (scale, offset): the head, hair included, at most 62 % of the frame's
     /// height and 80 % of its width, its top 12 % below the frame's, centred across. The portrait's own edges fade
-    /// out in the shader: a still cut at the top of the hair, or the shoulders, never ends on a line.
-    static func portraitFit(viewport: SIMD2<Float>, portrait: SIMD2<Float>, head: SIMD4<Float>) -> SIMD4<Float> {
+    /// out in the shader: a still cut at the top of the hair, or the shoulders, never ends on a line. A bust's
+    /// `frame` (spec, § 8.4) is fitted whole instead, as large as the window allows, centred both ways.
+    static func portraitFit(
+        viewport: SIMD2<Float>, portrait: SIMD2<Float>, head: SIMD4<Float>, frame: SIMD4<Float>? = nil
+    ) -> SIMD4<Float> {
         let aspect = viewport.x / max(viewport.y, 1)
         let imageAspect = portrait.x / portrait.y
+        if let frame {
+            let size = SIMD2(frame.z - frame.x, frame.w - frame.y)
+            let zoom = min(1 / size.y, aspect / (size.x * imageAspect))
+            let scale = SIMD2<Float>(aspect / (zoom * imageAspect), 1 / zoom)
+            let origin = SIMD2<Float>(
+                0.5 - (frame.x + frame.z) / 2 / scale.x, 0.5 - (frame.y + frame.w) / 2 / scale.y)
+            return SIMD4(lowHalf: scale, highHalf: -origin * scale)
+        }
         let size = SIMD2(head.z - head.x, head.w - head.y)
         // The portrait's height, in heights of the frame.
         let zoom = min(0.62 / size.y, 0.8 * aspect / (size.x * imageAspect))
