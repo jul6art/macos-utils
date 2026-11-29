@@ -12,6 +12,9 @@ import Foundation
 /// slowly, the silences leaving it be (`Model.Level`; the training's own, tools/mouth/mouthlib.py). Never below
 /// the quietest the corpus got (`Model.floor`): a synthetic voice falls as silent as no room ever is, and the
 /// network, which never heard such a silence, left the mouth open in it.
+///
+/// Out: each voice's mouth recentred on the people's (`Model.Voice`). The network reads how a mouth moves better
+/// than where it sits: some voices it read wide open throughout.
 /// The network: four dilated convolutions and a head; each output sees 500 ms of the past and 100 ms ahead, so
 /// it comes 100 ms after its hop. No model runtime: a few matrix products a hop, on any Mac.
 public final class LipReader {
@@ -25,6 +28,7 @@ public final class LipReader {
         public let ahead: Int
         public let outputs: Int
         public let level: Level
+        public let voice: Voice
         /// Per band, against the level: the corpus' quietest (its 1st percentile).
         let floor: [Float]
         let mean: [Float]
@@ -40,11 +44,19 @@ public final class LipReader {
             public let start, gate, rise, fall: Double
         }
 
+        /// The people's mean mouth as they speak (`mean`, in the outputs' coordinates); a voice's own is followed
+        /// over its spoken hops in `time` seconds, and brought back onto it.
+        public struct Voice: Decodable, Sendable {
+            public let mean: [Double]
+            public let time: Double
+        }
+
         struct Header: Decodable {
             let bands, channels, kernel, past, ahead, outputs: Int
             let dilations: [Int]
             let level: Level
             let floor: [Float]
+            let voice: Voice
         }
 
         /// Reads lips.json and lips.bin in `directory`.
@@ -68,7 +80,10 @@ public final class LipReader {
             ahead = header.ahead
             outputs = header.outputs
             level = header.level
-            guard header.floor.count == header.bands else { throw CocoaError(.fileReadCorruptFile) }
+            guard header.floor.count == header.bands, header.voice.mean.count == header.outputs else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            voice = header.voice
             floor = header.floor
             mean = try take(bands)
             spread = try take(bands)
@@ -107,6 +122,11 @@ public final class LipReader {
     private var level: Double
     private let rise: Double
     private let fall: Double
+    /// The voice's own mean mouth so far, how far it moves towards a spoken hop's, and whether the last hops were
+    /// spoken, newest last: a mouth comes `ahead` hops after its own.
+    private var voiceMean: [Double]
+    private let voicePace: Double
+    private var spoken: [Bool] = []
     /// Each layer's recent outputs, newest last: as many as the next layer reaches back.
     private var history: [[[Float]]]
     private var started = false
@@ -127,6 +147,8 @@ public final class LipReader {
         level = model.level.start
         rise = 1 - exp(-0.01 / model.level.rise)
         fall = 1 - exp(-0.01 / model.level.fall)
+        voiceMean = model.voice.mean
+        voicePace = 1 - exp(-0.01 / model.voice.time)
         bins = size / 2 + 1
         bank = Self.melBank(bands: model.bands, bins: bins, fftSize: size, sampleRate: sampleRate)
         windowed = [Float](repeating: 0, count: size)
@@ -199,6 +221,8 @@ public final class LipReader {
         }
         energy /= Double(model.bands)
         if energy > level - model.level.gate { level += (energy > level ? rise : fall) * (energy - level) }
+        spoken.append(energy > level - model.level.gate)
+        if spoken.count > model.ahead + 1 { spoken.removeFirst() }
         let shift = Float(level)
         var input = [Float](repeating: 0, count: model.bands)
         for band in 0..<model.bands {
@@ -209,7 +233,18 @@ public final class LipReader {
             started = true
             for _ in 0..<model.past { _ = push(input) }
         }
-        return push(input)
+        guard let mouth = push(input) else { return nil }
+        return recentred(mouth, spoken: spoken.count > model.ahead ? spoken[0] : false)
+    }
+
+    /// The mouth brought onto the people's, the voice's own mean followed if its hop was spoken (`Model.Voice`).
+    private func recentred(_ mouth: [Float], spoken: Bool) -> [Float] {
+        var out = mouth
+        for index in 0..<mouth.count {
+            if spoken { voiceMean[index] += voicePace * (Double(mouth[index]) - voiceMean[index]) }
+            out[index] = Float(Double(mouth[index]) - voiceMean[index] + model.voice.mean[index])
+        }
+        return out
     }
 
     /// One input into the first layer; each layer computes its new output once it has its reach.

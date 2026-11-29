@@ -308,8 +308,14 @@ capture, so the level is learnt once. Never below a floor per band, the quietest
 against the level): a synthetic voice falls as silent as no room ever is, a tenth of its sound below anything
 GRID has, and the network, which never heard such silences, left the mouth open in them (2026-11-29).
 
+**Out.** Each voice's mouth, recentred on the people's. The network reads how a mouth moves better than where it
+sits: it read some synthetic voices wide open throughout (a mean of −2.7 on the opening, against −1.4 for GRID's
+speakers as they speak). A voice's own mean mouth is followed over its spoken hops in 4 s and brought back onto
+theirs (`mouthlib.adapt`); the movements stay the network's. On five system voices, every mean lands at −1.4
+(2026-11-29).
+
 **Checked** (`LipReaderTests`): on a probe sound written by `export.py` (`lips-probe.json`), the app's lips
-are the training code's within 10⁻⁵; the sample rates and the level as above.
+are the training code's within 10⁻⁵; the sample rates, the level and the recentring as above.
 
 **The chain**, outside the app, once (`tools/mouth`; the models and the data in `~/.cache/visage-lab`, the
 corpus deleted once the network is made):

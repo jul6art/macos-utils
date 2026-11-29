@@ -29,6 +29,29 @@ def level(energy):
         out[i] = value
     return out
 
+VOICE = 4.0   # seconds of speech: how slowly a voice's own mean mouth is learnt (adapt())
+
+def adapt(mouth, speech, reference):
+    """The mouths recentred, hop by hop: the voice's own mean mouth, followed over its spoken hops in VOICE seconds
+    from `reference` (the people's, as they speak), brought back onto `reference`. The network reads how a mouth
+    moves better than where it sits: some voices it reads wide open throughout."""
+    a = 1 - np.exp(-HOP / SR / VOICE); mean = np.array(reference, np.float64); out = np.empty_like(mouth)
+    for i in range(len(mouth)):
+        if speech[i]: mean += a * (mouth[i] - mean)
+        out[i] = mouth[i] - mean + reference
+    return out
+
+def spoken(pcm):
+    """Which hops the voice speaks in: those over the level's gate (the app's own rule)."""
+    e = energy(pcm); return e > level(e) - GATE
+
+def energy(pcm):
+    """Each frame's mean log-mel, as features() and the level take it."""
+    x = pcm.astype(np.float32) / 32768
+    n = 1 + max(0, (len(x) - WIN) // HOP)
+    frames = np.lib.stride_tricks.sliding_window_view(np.pad(x, (0, WIN)), WIN)[::HOP][:n] * WINDOW
+    return np.log(np.abs(np.fft.rfft(frames, NFFT)) ** 2 / ((WINDOW ** 2).sum() * NFFT) @ BANK.T + 1e-12).mean(1)
+
 def features(pcm, floor=None):
     """log-mel per 10 ms, less the voice's level (level()); never below `floor` (per band, train.py's)."""
     x = pcm.astype(np.float32) / 32768

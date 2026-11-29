@@ -23,7 +23,7 @@ def load(spk):
         t = np.arange(len(lips)) / 25
         words = align(spk, name)
         quiet = np.array([all(not (a - 0.15 <= x < b + 0.15) for a, b, w in words if w != 'sil') for x in t])
-        clips.append(dict(name=name, mel=features(d['audio']), lips=lips, quiet=quiet,
+        clips.append(dict(name=name, mel=features(d['audio']), lips=lips, quiet=quiet, speech=spoken(d['audio']),
                           opening=None if 'lmk' not in d else
                           np.linalg.norm(d['lmk'][:, 90].astype(np.float32) - d['lmk'][:, 102].astype(np.float32), axis=1)))
     rest = np.median(np.concatenate([c['lips'][c['quiet']] for c in clips]), axis=0)
@@ -111,7 +111,10 @@ print('opening from the lips: R² %.3f over %d frames' % (1 - np.var(O - A @ coe
 P = np.concatenate([predict(net, c, dev) for c in val]); Y = np.concatenate([c['target'] for c in val])
 gain = np.clip(Y.std(0) / np.maximum(P.std(0), 1e-6), 1, 2)
 print('gain per coordinate', np.round(gain, 2))
-np.savez(f'{OUT}/norm.npz', mu=mu, sd=sd, ysd=ysd * gain, opening=coef[:-1], gain=gain, floor=floor)
+# The people's mean mouth as they speak, where adapt() brings every voice's.
+speaking = np.concatenate([c['target'][c['speech'][:len(c['target'])]] for c in train]).mean(0)
+np.savez(f'{OUT}/norm.npz', mu=mu, sd=sd, ysd=ysd * gain, opening=coef[:-1], gain=gain, floor=floor,
+         speaking=speaking)
 json.dump(dict(past=PAST, ahead=AHEAD, bands=BANDS, sr=SR, hop=HOP, win=WIN, nfft=NFFT, lips=LIPS, test=TEST,
                params=sum(p.numel() for p in net.parameters())), open(f'{OUT}/net.json', 'w'))
 print('saved', sum(p.numel() for p in net.parameters()), 'parameters')
