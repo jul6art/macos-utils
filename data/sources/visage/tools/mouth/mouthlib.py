@@ -1,5 +1,5 @@
 """mouthlib.py: what the scripts of tools/mouth share: the voice's features and the network."""
-import numpy as np, torch, torch.nn as nn
+import os, numpy as np, torch, torch.nn as nn
 LIPS = [6, 12, 14, 17, 19, 20]
 PAST, AHEAD = 50, 10
 SR, HOP, WIN, NFFT, BANDS = 16000, 160, 400, 512, 80
@@ -51,6 +51,17 @@ def energy(pcm):
     n = 1 + max(0, (len(x) - WIN) // HOP)
     frames = np.lib.stride_tricks.sliding_window_view(np.pad(x, (0, WIN)), WIN)[::HOP][:n] * WINDOW
     return np.log(np.abs(np.fft.rfft(frames, NFFT)) ** 2 / ((WINDOW ** 2).sum() * NFFT) @ BANK.T + 1e-12).mean(1)
+
+def quiet(align, pcm, frames):
+    """Which of a clip's `frames` (25 a second) lie 150 ms or more from any word: from GRID's alignment, when it
+    is the clip's (s11's and s20's name other sentences), or else from the voice itself, its frames over the
+    level's gate."""
+    t = np.arange(frames) / 25
+    if os.path.exists(align):
+        words = [(int(a) / 25000, int(b) / 25000) for a, b, w in (l.split() for l in open(align)) if w != 'sil']
+        return np.array([all(not (a - 0.15 <= x < b + 0.15) for a, b in words) for x in t])
+    e = energy(pcm); spoken = np.nonzero(e > level(e) - GATE)[0] * HOP / SR
+    return np.array([not len(spoken) or np.abs(spoken - x).min() >= 0.15 for x in t])
 
 def features(pcm, floor=None):
     """log-mel per 10 ms, less the voice's level (level()); never below `floor` (per band, train.py's)."""

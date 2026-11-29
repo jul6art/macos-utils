@@ -287,15 +287,17 @@ followed the real lips' with a correlation of 0.57.
 mouth's six main modes, the space of the portraits' key mouths (§ 8.1). Each mouth hears 500 ms of the voice
 before it and 100 ms after: it comes 100 ms late, within the delay D (§ 3). It runs hop by hop in the analysis'
 thread, with Accelerate: a few matrix products, no model runtime, on every Mac, Intel included. On the same 50
-sentences: **0.760**. Around the "b" and "p" of 299 words of sentences it never heard, the lips shut (within
-15 % of their range from their lowest) on **83 %**, against 42 % with the rules and 95 % for the real lips.
+sentences: **0.794**, and on time. Around the "b" and "p" of 314 words of sentences it never heard, the lips
+shut (within 15 % of their range from their lowest) on **89 %**, against 42 % with the rules (299 words, three
+speakers) and 95 % for the real lips.
 
-**Learnt from.** The GRID corpus (34 speakers filmed reading short English sentences, CC BY 4.0): three
-speakers, 2,470 sentences, about two hours. On each frame, LivePortrait's own lip keypoints (§ 8.1), against
-the speaker's rest (the median of their silent frames): what the network says is what LivePortrait draws,
-but for the drawing's scale (§ 8.1). The spectrum is stretched or squeezed by up to 15 % (a longer or shorter vocal tract) and
-the level moved by ±4 dB, so that other voices sound like these. It never heard French: the sounds it hears
-are the same, but a French "u" was never shown to it.
+**Learnt from.** The GRID corpus (34 speakers filmed reading short English sentences, CC BY 4.0): four speakers,
+3,470 sentences, nearly three hours (s11's alignments name other sentences: its silences are found in its sound,
+by the level's gate). On each frame, LivePortrait's own lip keypoints (§ 8.1), against the speaker's rest (the
+median of their silent frames): what the network says is what LivePortrait draws, but for the drawing's scale
+(§ 8.1). The spectrum is stretched or squeezed by up to 15 % (a longer or shorter vocal tract) and the level
+moved by ±4 dB, so that other voices sound like these. It never heard French: the sounds it hears are the same,
+but a French "u" was never shown to it.
 
 **In.** The log-mel spectrum: 80 bands from 50 Hz to 7.6 kHz, 25 ms windows every 10 ms, the power over the
 window's energy and the transform's length, which no sample rate changes (the system's voices at 44.1 and
@@ -309,10 +311,10 @@ against the level): a synthetic voice falls as silent as no room ever is, a tent
 GRID has, and the network, which never heard such silences, left the mouth open in them (2026-11-29).
 
 **Out.** Each voice's mouth, recentred on the people's. The network reads how a mouth moves better than where it
-sits: it read some synthetic voices wide open throughout (a mean of −2.7 on the opening, against −1.4 for GRID's
+sits: it read some synthetic voices wide open throughout (a mean of −3.7 on the opening, against −1.3 for GRID's
 speakers as they speak). A voice's own mean mouth is followed over its spoken hops in 4 s and brought back onto
-theirs (`mouthlib.adapt`); the movements stay the network's. On five system voices, every mean lands at −1.4
-(2026-11-29).
+theirs (`mouthlib.adapt`); the movements stay the network's. On five system voices, every mean lands at −1.3,
+and four of them shut the lips in 37 to 49 % of their sound's dips, against 0 to 12 % (2026-11-29).
 
 **Checked** (`LipReaderTests`): on a probe sound written by `export.py` (`lips-probe.json`), the app's lips
 are the training code's within 10⁻⁵; the sample rates, the level and the recentring as above.
@@ -528,7 +530,7 @@ network shuts them on GRID's speakers, but hardly ever on a synthetic voice, who
 room has (2026-11-29). The damping delays them by about 15 ms, so a portrait reads the lips that much further
 ahead (`HeadModel.voiceLead`), live and in the file mode, when the analysis has them that far. The animator
 passes them on as they come: followed once more, in 20 ms, the mouth fell 45 ms behind the real lips (s20,
-2026-11-29); now about 20 ms, the network's own lag and what is left of the damping's.
+2026-11-29); now about 10 ms (2026-11-29, four speakers).
 
 With the rules (§ 6.1), damped in 45 ms, without the lips, and with a jaw slower to come back up (2026-11-28),
 the mouth was fluid but no longer kept time with the voice. Measured on five French and English sentences and
