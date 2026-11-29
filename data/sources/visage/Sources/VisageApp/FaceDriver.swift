@@ -37,7 +37,9 @@ final class FaceDriver: NSObject, MTKViewDelegate {
         self.model = model
         self.slot = slot
         self.preview = preview
-        renderer = HoloRenderer(model: FaceLibrary.model(id: slot?.faceID ?? model.faceID))
+        // A face showing its bust starts on its first pose: the bust itself then takes over, unseen.
+        let face = slot ?? model.selected
+        renderer = HoloRenderer(model: FaceLibrary.head(id: face.faceID, bust: face.showsBust))
     }
 
     nonisolated func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
