@@ -1,15 +1,14 @@
 """portrait_lib.py <code dir> <source portrait> <work dir> [<expression>...]: LivePortrait's part of a Visage
 portrait (make.sh). Writes, for the source (already enlarged):
-  expr/<name>.png   the face's 512-pixel crop, frontal, one per expression: the mouth open x round, made of real
-                    mouths' shapes (visemes.npz: from closed to "a", and from "ou" to "o"), the blinks, and a
-                    smile (LivePortrait's own, as its editor's slider makes it: the corners up, the teeth just
-                    showing)
+  expr/<name>.png   the face's 512-pixel crop, frontal, one per expression: the key mouths k00 to k31 (mouths.npz:
+                    real speakers' lips, their rest first), the blinks, and a smile (LivePortrait's own, as its
+                    editor's slider makes it: the corners up, the teeth just showing)
   pose/<name>.png   the whole portrait turned (closed mouth), one per pose of the grid: their flows give the poses
   crop.json         the crop's affine to the source, the paste mask's file, the grids, the eye ratio
 Given expressions' names, it makes those alone (a face made before they were added)."""
 import json, os, sys, time
 CODE, SRC, WORK = sys.argv[1:4]; ONLY = sys.argv[4:]
-VISEMES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "visemes.npz")
+MOUTHS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mouths.npz")
 sys.path.insert(0, CODE); os.chdir(CODE)
 import cv2, numpy as np, torch
 from src.config.argument_config import ArgumentConfig
@@ -32,9 +31,11 @@ x_info = wrapper.get_kp_info(I_s); f_s = wrapper.extract_feature_3d(I_s); x_s = 
 mask = prepare_paste_back(inf.mask_crop, crop["M_c2o"], dsize=(img.shape[1], img.shape[0]))
 eye0 = float(calc_eye_close_ratio(lmk[None]).mean()); lip0 = float(calc_lip_close_ratio(lmk[None])[0][0])
 
-# The mouth's shapes, measured on real faces (visemes.py), laid on the lips' keypoints only.
-SHAPES = {k: torch.from_numpy(v).reshape(1, 21, 3) for k, v in np.load(VISEMES).items()}
+# The key mouths, from real speakers (tools/mouth): each, their lips' keypoints against their rest, laid on the
+# portrait's lips only.
+KEYS = np.load(MOUTHS)
 LIPS = [6, 12, 14, 17, 19, 20]
+def key(j): return f"k{j:02d}"
 
 # LivePortrait's smile, as its editor's slider moves the keypoints (src/gradio_pipeline.py, update_delta_new_smile).
 SMILE = {(20, 1): -0.01, (14, 1): -0.02, (17, 1): 0.0065, (17, 2): 0.003, (13, 1): -0.00275, (16, 1): -0.00275,
@@ -44,8 +45,8 @@ SMILE = {(20, 1): -0.01, (14, 1): -0.02, (17, 1): 0.0065, (17, 2): 0.003, (13, 1
 def render(yaw=0.0, pitch=0.0, mouth=None, eye=None, smile=0.0):
     R_d = get_rotation_matrix(x_info["pitch"] + pitch, x_info["yaw"] + yaw, x_info["roll"])
     exp = x_info["exp"].clone()
-    for name, weight in (mouth or {}).items():
-        if weight: exp[:, LIPS, :] += weight * SHAPES[name].to(exp.device, exp.dtype)[:, LIPS, :]
+    if mouth is not None:
+        exp[0, LIPS, :] += torch.from_numpy(KEYS["lips"][mouth].reshape(6, 3)).to(exp.device, exp.dtype)
     for (point, axis), step in SMILE.items():
         exp[0, point, axis] += smile * step
     x_d = x_info["scale"] * (x_info["kp"] @ R_d + exp) + x_info["t"]
@@ -53,25 +54,22 @@ def render(yaw=0.0, pitch=0.0, mouth=None, eye=None, smile=0.0):
     x_d = wrapper.stitching(x_s, x_d)
     return wrapper.parse_output(wrapper.warp_decode(f_s, x_s, x_d)["out"])[0]
 
-def mouth(o, r):
-    """Open o (0 closed, 1 a speaking "a"), round r: unrounded, closed to "a", a little "i" in its width; rounded,
-    always a small "o" at least (a rounded vowel barely opens the jaw: as "ou" alone, the lips hardly showed it),
-    up to a full one, the lips pushed out the more the less it opens."""
-    rounded = min(1.0, 0.4 + 1.2 * o)
-    return {"A": (1 - r) * o, "E": 0.3 * (1 - r) * min(1.0, o * 3), "OU": 1.3 * r * (1 - rounded), "O": r * rounded}
-
-OPEN = [i / 7 for i in range(8)]; ROUND = [0.0, 0.5, 1.0]
 YAW = [-15, -10, -5, 0, 5, 10, 15]; PITCH = [-6, -3, 0, 3, 6]
 os.makedirs(f"{WORK}/expr", exist_ok=True); os.makedirs(f"{WORK}/pose", exist_ok=True)
 t0 = time.time()
 def save(path, rgb): cv2.imwrite(path, cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR))
 if ONLY:
+    # A face made before: these expressions alone (the key mouths: "keys"), its crop.json brought up to date.
     made = {"smile": lambda: render(smile=0.9)}
-    for name in ONLY: save(f"{WORK}/expr/{name}.png", made[name]())
-    print("LIBRARY", round(time.time() - t0, 1), "s,", ", ".join(ONLY)); sys.exit(0)
-for oi, o in enumerate(OPEN):
-    for ri, r in enumerate(ROUND):
-        save(f"{WORK}/expr/o{oi}r{ri}.png", render(mouth=mouth(o, r)))
+    made.update({key(j): (lambda j=j: render(mouth=j)) for j in range(len(KEYS["lips"]))})
+    names = [key(j) for j in range(len(KEYS["lips"]))] if ONLY == ["keys"] else ONLY
+    for name in names: save(f"{WORK}/expr/{name}.png", made[name]())
+    info = json.load(open(f"{WORK}/crop.json"))
+    info.pop("open", None); info.pop("round", None); info["keys"] = KEYS["coords"].round(4).tolist()
+    json.dump(info, open(f"{WORK}/crop.json", "w"))
+    print("LIBRARY", round(time.time() - t0, 1), "s,", len(names), "expressions"); sys.exit(0)
+for j in range(len(KEYS["lips"])):
+    save(f"{WORK}/expr/{key(j)}.png", render(mouth=j))
 save(f"{WORK}/expr/blink.png", render(eye=0.0))
 save(f"{WORK}/expr/half.png", render(eye=eye0 * 0.45))
 save(f"{WORK}/expr/smile.png", render(smile=0.9))
@@ -79,6 +77,7 @@ for yi, yaw in enumerate(YAW):
     for pi, pitch in enumerate(PITCH):
         save(f"{WORK}/pose/y{yi}p{pi}.png", paste_back(render(yaw=yaw, pitch=pitch), crop["M_c2o"], img, mask))
 np.save(f"{WORK}/paste_mask.npy", mask)
-json.dump({"M_c2o": np.asarray(crop["M_c2o"]).tolist(), "size": [img.shape[1], img.shape[0]], "open": OPEN,
-           "round": ROUND, "yaw": YAW, "pitch": PITCH, "eye0": eye0, "lip0": lip0}, open(f"{WORK}/crop.json", "w"))
+json.dump({"M_c2o": np.asarray(crop["M_c2o"]).tolist(), "size": [img.shape[1], img.shape[0]],
+           "keys": KEYS["coords"].round(4).tolist(), "yaw": YAW, "pitch": PITCH, "eye0": eye0, "lip0": lip0},
+          open(f"{WORK}/crop.json", "w"))
 print("LIBRARY", round(time.time() - t0, 1), "s")

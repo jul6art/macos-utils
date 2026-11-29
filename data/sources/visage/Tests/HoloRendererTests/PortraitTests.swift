@@ -18,16 +18,21 @@ struct PortraitTests {
         return (try? JSONDecoder().decode([Entry].self, from: data).map(\.id)) ?? []
     }
 
-    /// A small library: two openings, two roundnesses, a 3 × 3 grid of poses.
+    /// A small library: four key mouths (the rest, open, open and round, pressed), a 3 × 3 grid of poses.
     private let index = PortraitHead.Index(
-        size: [100, 80], patch: [0, 0, 100, 80], open: [0, 1], round: [0, 1], yaw: [-10, 0, 10], pitch: [-5, 0, 5],
+        size: [100, 80], patch: [0, 0, 100, 80],
+        keys: [[0, 0, 0, 0, 0, 0], [-1, 0, 0, 0, 0, 0], [-1, 1, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0]], yaw: [-10, 0, 10],
+        pitch: [-5, 0, 5],
         flowSize: [8, 6], eyes: [0.2, 0.3, 0.8, 0.5], head: [0.25, 0.05, 0.75, 0.8],
-        expressions: ["o0r0", "o0r1", "o1r0", "o1r1", "half", "blink", "smile"], expressionFlowSize: [8, 6],
+        expressions: ["k00", "k01", "k02", "k03", "half", "blink", "smile"], expressionFlowSize: [8, 6],
         expressionFlowBox: [0.2, 0.2, 0.8, 0.9], mouthBox: [0.35, 0.6, 0.65, 0.8],
-        jaw: [0, 0.01, 0.04, 0.03, 0, 0, 0.002], insideJaw: 0.04, surfaceSize: [25, 20])
+        jaw: [0, 0.04, 0.03, 0, 0, 0, 0.002], insideJaw: 0.04, surfaceSize: [25, 20])
 
-    private func pose(_ shapes: [(FaceShape, Float)] = [], head: SIMD3<Float> = .zero) -> FacePose {
+    private func pose(
+        _ shapes: [(FaceShape, Float)] = [], head: SIMD3<Float> = .zero, lips: SIMD8<Float> = .zero
+    ) -> FacePose {
         var pose = FacePose()
+        pose.mouth = lips
         for (shape, weight) in shapes { pose[shape] = weight }
         pose.head = head
         return pose
@@ -45,7 +50,8 @@ struct PortraitTests {
             let directory = Self.faces.appending(path: id)
             let head = try PortraitHead(directory: directory, device: device)
             let index = head.index
-            #expect(index.expressions.count == index.open.count * index.round.count + 3, "\(id)")
+            #expect(index.expressions.count == index.keys.count + 3, "\(id)")
+            #expect(index.keys.allSatisfy { $0.count == 6 } && index.keys[0].allSatisfy { $0 == 0 }, "\(id)")
             #expect(head.expressions.count == index.expressions.count)
             #expect(head.flows.arrayLength == index.yaw.count * index.pitch.count)
             #expect(index.yaw.contains(0) && index.pitch.contains(0))
@@ -72,20 +78,17 @@ struct PortraitTests {
         }
     }
 
-    @Test("a mouth at rest shows the closed expression; speaking opens it, a round vowel rounds it")
+    @Test("the lips pick the key mouths nearest them: the rest at rest, one key on it, two halfway")
     func mouth() {
-        let rest = PortraitHead.frame(index, pose: pose([(.jawOpen, 0.06)]), viewer: .zero)
-        #expect(weight(of: "o0r0", in: rest.mouth) == 1)
-        let wide = PortraitHead.frame(index, pose: pose([(.jawOpen, 0.69)]), viewer: .zero)
-        #expect(weight(of: "o1r0", in: wide.mouth) == 1)
-        let round = PortraitHead.frame(index, pose: pose([(.jawOpen, 0.69), (.mouthFunnel, 0.6)]), viewer: .zero)
-        #expect(weight(of: "o1r1", in: round.mouth) == 1)
-        let halfway = PortraitHead.frame(index, pose: pose([(.jawOpen, 0.39)]), viewer: .zero)
-        #expect(abs(weight(of: "o0r0", in: halfway.mouth) - 0.5) < 1e-4)
-        #expect(abs(weight(of: "o1r0", in: halfway.mouth) - 0.5) < 1e-4)
-        // The jaw, for the inside's lower teeth: as the expressions mix.
-        #expect(rest.jaw == 0 && abs(wide.jaw - 0.04) < 1e-6 && abs(halfway.jaw - 0.02) < 1e-6)
-        #expect(abs(round.jaw - 0.03) < 1e-6)
+        let rest = PortraitHead.frame(index, pose: pose(), viewer: .zero)
+        #expect(weight(of: "k00", in: rest.mouth) > 0.99)
+        let open = PortraitHead.frame(index, pose: pose(lips: SIMD8(-1, 0, 0, 0, 0, 0, 0, 0)), viewer: .zero)
+        #expect(weight(of: "k01", in: open.mouth) > 0.99)
+        let halfway = PortraitHead.frame(index, pose: pose(lips: SIMD8(-0.5, 0, 0, 0, 0, 0, 0, 0)), viewer: .zero)
+        #expect(abs(weight(of: "k00", in: halfway.mouth) - 0.5) < 0.01)
+        #expect(abs(weight(of: "k01", in: halfway.mouth) - 0.5) < 0.01)
+        // The jaw, for the inside's lower teeth: as the key mouths mix.
+        #expect(rest.jaw < 1e-4 && abs(open.jaw - 0.04) < 1e-3 && abs(halfway.jaw - 0.02) < 1e-3)
     }
 
     @Test("every frame's weights add up to one and stay in the library, whatever the pose")
@@ -93,7 +96,7 @@ struct PortraitTests {
         for step in 0..<40 {
             let t = Float(step) / 39
             let frame = PortraitHead.frame(
-                index, pose: pose([(.jawOpen, t), (.mouthFunnel, 1 - t)], head: SIMD3(t - 0.5, 0.6 - t, 0)),
+                index, pose: pose(head: SIMD3(t - 0.5, 0.6 - t, 0), lips: SIMD8(2 * t - 1, 1 - t, t, 0, 0, 0, 0, 0)),
                 viewer: SIMD2(2 * t - 1, 1 - 2 * t))
             #expect(abs(frame.mouth.map(\.weight).reduce(0, +) - 1) < 1e-5)
             #expect(abs(frame.poses.map(\.weight).reduce(0, +) - 1) < 1e-5)
@@ -115,40 +118,41 @@ struct PortraitTests {
 
     @Test("the mouth follows as a jaw with its weight: smoothly, never beyond, there in a few tenths")
     func damp() {
-        var state = (value: SIMD2<Float>.zero, velocity: SIMD2<Float>.zero)
-        let target = SIMD2<Float>(1, 0.5)
+        var state = (value: SIMD8<Float>.zero, velocity: SIMD8<Float>.zero)
+        let target = SIMD8<Float>(1, 0.5, 0, 0, 0, 0, 0, 0)
         state = PortraitHead.damp(state.value, velocity: state.velocity, towards: target, dt: 1 / 60)
         // A first frame's way from rest: less than a plain easing over the same time would go.
         let easing = 1 - exp(-(1 / 60) / PortraitHead.mouthSmoothing)
-        #expect(state.value.x > 0 && state.value.x < easing - 0.05)
+        #expect(state.value[0] > 0 && state.value[0] < easing - 0.05)
         var highest: Float = 0
         for _ in 0..<30 {
             state = PortraitHead.damp(state.value, velocity: state.velocity, towards: target, dt: 1 / 60)
-            highest = max(highest, state.value.x)
+            highest = max(highest, state.value[0])
         }
-        #expect(highest <= 1 && state.value.x > 0.99 && abs(state.value.y - 0.5) < 0.01)
-        let still = PortraitHead.damp(SIMD2(0.3, 0.2), velocity: .zero, towards: target, dt: 0)
-        #expect(simd_distance(still.value, SIMD2(0.3, 0.2)) < 1e-6)
+        #expect(highest <= 1 && state.value[0] > 0.99 && abs(state.value[1] - 0.5) < 0.01)
+        let start = SIMD8<Float>(0.3, 0.2, 0, 0, 0, 0, 0, 0)
+        let still = PortraitHead.damp(start, velocity: .zero, towards: target, dt: 0)
+        #expect(simd_distance(still.value, start) < 1e-6)
     }
 
-    @Test("a p shuts the lips over a jaw still open, whatever its damping")
+    @Test("a p shuts the lips over a mouth still open, whatever its damping")
     func lips() {
-        let shut = PortraitHead.frame(
-            index, pose: pose([(.jawOpen, 0.5), (.mouthClose, 1)]), viewer: .zero, mouth: SIMD2(0.7, 0))
-        #expect(weight(of: "o0r0", in: shut.mouth) == 1)
-        #expect(shut.jaw == 0)
-        let parting = PortraitHead.lips(SIMD2(0.6, 0.5), pose: pose([(.mouthClose, 0.5)]))
-        #expect(abs(parting.x - 0.3) < 1e-6 && parting.y == 0.5)
+        let open = SIMD8<Float>(-1, 0, 0, 0, 0, 0, 0, 0)
+        let shut = PortraitHead.frame(index, pose: pose([(.mouthClose, 1)]), viewer: .zero, mouth: open)
+        #expect(weight(of: "k00", in: shut.mouth) > 0.99)
+        #expect(shut.jaw < 1e-4)
+        let parting = PortraitHead.lips(open, pose: pose([(.mouthClose, 0.5)]))
+        #expect(parting == SIMD8(-0.5, 0, 0, 0, 0, 0, 0, 0))
     }
 
     @Test("the smile: none at the resting smile, whole as the face answers one, less as the mouth opens")
     func smile() {
         #expect(PortraitHead.smile(pose([(.mouthSmileLeft, 0.4), (.mouthSmileRight, 0.4)])) == 0)
         let answering = pose([(.mouthSmileLeft, 0.85), (.mouthSmileRight, 0.85)])
-        #expect(PortraitHead.frame(index, pose: answering, viewer: .zero).smile == 1)
-        let speaking = pose([(.mouthSmileLeft, 0.85), (.mouthSmileRight, 0.85), (.jawOpen, 0.24)])
-        let open = PortraitHead.frame(index, pose: speaking, viewer: .zero).smile
-        #expect(open > 0.4 && open < 0.6)
+        #expect(PortraitHead.frame(index, pose: answering, viewer: .zero).smile > 0.999)
+        let speaking = pose(
+            [(.mouthSmileLeft, 0.85), (.mouthSmileRight, 0.85)], lips: SIMD8(-1, 0, 0, 0, 0, 0, 0, 0))
+        #expect(PortraitHead.frame(index, pose: speaking, viewer: .zero).smile < 0.01)
     }
 
     @Test("the lids: open at rest, half shut halfway, shut in a blink")

@@ -314,13 +314,13 @@ to the photograph:
 
 A portrait-animation model,
 [LivePortrait](https://github.com/KwaiVGI/LivePortrait) (MIT), made each one's
-expressions once, from its still: the mouth from closed to wide open, smiling or
-round, its shapes ("a", "o", "ou", "i") measured on real people speaking, the
-lids half and wholly shut, a smile, and the head turned over a grid of poses.
+expressions once, from its still: 32 key mouths, the lips of real people
+speaking, the lids half and wholly shut, a smile, and the head turned over a
+grid of poses.
 [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) (BSD-3) enlarged them, and
 [Depth Anything V2 Small](https://github.com/DepthAnything/Depth-Anything-V2)
 (Apache-2.0) measured each face's relief for the hologram. Visage plays that
-small library, about 4.5 MB a face: it brings the expressions the voice asks for
+small library, about 5.5 MB a face: it brings the expressions the voice asks for
 onto one shape, so that the mouth slides from one to the next, shows one set of
 teeth behind the lips, the lower ones going down with the jaw, and warps it by
 the pose the head is in. The app never runs the models.
@@ -371,7 +371,7 @@ the answer goes unnoticed.
 
 **Light, and offline.** The voice is analysed with plain signal processing:
 energy and voicing, pitch (YIN), vowel formants (LPC), fricatives, lip and
-tongue closures. The lips are also read by a small network, 1.8 MB, learnt
+tongue closures. A portrait's lips come from a small network, 1.8 MB, learnt
 from people filmed speaking (the
 [GRID corpus](https://zenodo.org/records/3625687), by Martin Cooke, Jon Barker,
 Stuart Cunningham and Xu Shao, CC BY 4.0): every 10 ms it reads where their

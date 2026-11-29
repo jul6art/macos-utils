@@ -31,12 +31,16 @@ public struct FacePose: Sendable, Equatable {
     public var gaze: SIMD2<Float>
     /// How bright the hologram glows, 0…1: the voice lights it (spec, § 8.2).
     public var glow: Float
+    /// The lips as the network reads them from the voice (`LipReader`): where they stand among a portrait's key
+    /// mouths, zero at rest. The point head keeps its shapes.
+    public var mouth: SIMD8<Float>
 
     public init() {
         weights = [Float](repeating: 0, count: FaceShape.allCases.count)
         head = .zero
         gaze = .zero
         glow = 0.7
+        mouth = .zero
     }
 
     public subscript(_ shape: FaceShape) -> Float {

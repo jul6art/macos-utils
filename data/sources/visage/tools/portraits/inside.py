@@ -45,10 +45,10 @@ images = [expression(n) for n in names]
 marks = [landmarks(i) for i in images]
 rest = landmarks(src)
 seam = rest[JAW, 1].mean()
-# The lids' expressions only lay their eyes: their mouth is the face at rest's. Closed (o0), the lips' seam is
+# The lids' expressions only lay their eyes: their mouth is the face at rest's. Closed (k00), the lips' seam is
 # no inside.
-mouths = [n.startswith("o") or n == "smile" for n in names]
-shut = [n.startswith("o0") for n in names]
+mouths = [n.startswith("k") or n == "smile" for n in names]
+shut = [n == "k00" for n in names]
 jaw = [float((m[JAW, 1].mean() - seam) / H) if mouth else 0.0 for m, mouth in zip(marks, mouths)]
 # The box: every expression's lips, and room around them.
 outer = np.vstack([m[OUTER] for m in marks])
@@ -98,9 +98,9 @@ def cavity(image, m):
     return out
 masks = [cavity(i, m) if mouth and not closed else np.zeros((H, W), np.float32)
          for i, m, mouth, closed in zip(images, marks, mouths, shut)]
-# The inside shown: the widest open expression's, its lips' round the least.
-widest = f"o{len(index['open']) - 1}r0"
-t = names.index(widest)
+# The inside shown: the widest open key mouth's.
+t = max((i for i, n in enumerate(names) if n.startswith("k")), key=lambda i: float(np.ptp(marks[i][INNER][:, 1])))
+widest = names[t]
 # Its edge, a pixel or two, is still the lips': left out, or it would show as a pale line inside a mouth less open.
 inside = cv2.erode((masks[t] > 0.5).astype(np.uint8), disc(2)) > 0
 m = marks[t]

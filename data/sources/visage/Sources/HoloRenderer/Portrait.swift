@@ -16,9 +16,9 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
         public let size: [Int]
         /// Where the expressions' images lie on the portrait: x, y (from the top left), width, height, pixels.
         public let patch: [Int]
-        /// The mouth's openness and roundness of the expressions `o<i>r<j>`, 0 to 1.
-        public let open: [Float]
-        public let round: [Float]
+        /// The key mouths (`k00`, `k01`…, the first expressions): where each stands among the speaking mouth's main
+        /// modes (tools/mouth), as `LipReader` gives a voice's lips. `k00`, all zero, is the face at rest.
+        public let keys: [[Float]]
         /// The poses of the flows, in degrees, as the model that made them counts them: yaw positive turns the
         /// face to the portrait's left, pitch positive bows it.
         public let yaw: [Float]
@@ -46,14 +46,13 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
         public let surfaceSize: [Int]
 
         public init(
-            size: [Int], patch: [Int], open: [Float], round: [Float], yaw: [Float], pitch: [Float], flowSize: [Int],
+            size: [Int], patch: [Int], keys: [[Float]], yaw: [Float], pitch: [Float], flowSize: [Int],
             eyes: [Float], head: [Float], expressions: [String], expressionFlowSize: [Int],
             expressionFlowBox: [Float], mouthBox: [Float], jaw: [Float], insideJaw: Float, surfaceSize: [Int]
         ) {
             self.size = size
             self.patch = patch
-            self.open = open
-            self.round = round
+            self.keys = keys
             self.yaw = yaw
             self.pitch = pitch
             self.flowSize = flowSize
@@ -191,17 +190,6 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
 
     // MARK: - From the pose to the library
 
-    /// How open the mouth is, 0 to 1, from FaceAnimator's jaw: at rest it barely parts (0.04 to 0.08), speaking
-    /// it goes up to about 0.7.
-    public static func openness(_ pose: FacePose) -> Float {
-        min(max((pose[.jawOpen] - 0.09) / 0.6, 0), 1)
-    }
-
-    /// How round the lips are, 0 to 1: the funnel of the rounded vowels (o, ou), 0.7 at most.
-    public static func roundness(_ pose: FacePose) -> Float {
-        min(max(pose[.mouthFunnel] / 0.6, 0), 1)
-    }
-
     /// How much the face smiles, 0 to 1, beyond its rest (the portrait's own face, which a resting smile of 0.4
     /// stands for): fully, as it answers a person's smile (`FaceAnimator.answeringSmile`).
     public static func smile(_ pose: FacePose) -> Float {
@@ -235,27 +223,45 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
         return (lower, lower + 1, span > 0 ? (clamped - grid[lower]) / span : 0)
     }
 
-    /// The mouth as it shows: the jaw's openness and roundness (`state`), the lips shut over them on "p", "b"
-    /// and "m" (spec, § 7.1, point 4). The lips are light: the jaw's damping does not hold them back.
-    public static func lips(_ state: SIMD2<Float>, pose: FacePose) -> SIMD2<Float> {
-        SIMD2(state.x * (1 - min(max(pose[.mouthClose], 0), 1)), state.y)
+    /// How far apart two key mouths may be and still mix, in the modes' units: the four nearest, each by a
+    /// Gaussian of its distance.
+    public static let keyWidth: Float = 0.25
+
+    /// The four key mouths nearest `lips` (`Index.keys`), and how much of each: one mouth, moving.
+    static func keyMouths(_ index: Index, lips: SIMD8<Float>) -> [Pick] {
+        var near: [(index: Int, distance: Float)] = []
+        for (key, coordinates) in index.keys.enumerated() {
+            var squared: Float = 0
+            for (axis, value) in coordinates.prefix(8).enumerated() {
+                squared += (lips[axis] - value) * (lips[axis] - value)
+            }
+            near.append((key, squared))
+        }
+        near.sort { $0.distance < $1.distance }
+        // Against the nearest: lips far from every key (a voice the network reads wildly) still pick the nearest,
+        // where four weights all underflowing to zero showed no mouth at all, a black face (2026-11-29).
+        let nearest = near.first?.distance ?? 0
+        let picked = near.prefix(4).map { ($0.index, exp(-($0.distance - nearest) / (2 * keyWidth * keyWidth))) }
+        let total = max(picked.reduce(0) { $0 + $1.1 }, 1e-12)
+        var picks = picked.map { Pick(index: $0.0, weight: $0.1 / total) }
+        while picks.count < 4 { picks.append(Pick(index: 0, weight: 0)) }
+        return picks
     }
 
-    /// What the library shows for `pose`, its head turned towards `viewer`; the mouth's openness and roundness
-    /// as given (damped by `damp`), or the pose's own, the lips shut over them (`lips`).
+    /// The lips as they show: the network's (`state`), shut over on "p", "b" and "m" as the analysis hears them
+    /// (the animator's `mouthClose`; spec, § 7.1, point 4). The network shuts them as the people it learnt from
+    /// did, but a synthetic voice's closures fall silent as no room ever does: it left them open there
+    /// (2026-11-29), where the analysis still hears the closure. Lips are light: the damping does not hold them.
+    public static func lips(_ state: SIMD8<Float>, pose: FacePose) -> SIMD8<Float> {
+        state * (1 - min(max(pose[.mouthClose], 0), 1))
+    }
+
+    /// What the library shows for `pose`, its head turned towards `viewer`; its lips as given (damped by
+    /// `damp`), or the pose's own, shut over on "p", "b" and "m" (`lips`).
     public static func frame(
-        _ index: Index, pose: FacePose, viewer: SIMD2<Float>, mouth: SIMD2<Float>? = nil
+        _ index: Index, pose: FacePose, viewer: SIMD2<Float>, mouth: SIMD8<Float>? = nil
     ) -> Frame {
-        let state = lips(mouth ?? SIMD2(openness(pose), roundness(pose)), pose: pose)
-        let open = bracket(index.open, state.x)
-        let round = bracket(index.round, state.y)
-        func expression(_ o: Int, _ r: Int) -> Int { index.expressions.firstIndex(of: "o\(o)r\(r)") ?? 0 }
-        let mouth = [
-            Pick(index: expression(open.lower, round.lower), weight: (1 - open.t) * (1 - round.t)),
-            Pick(index: expression(open.lower, round.upper), weight: (1 - open.t) * round.t),
-            Pick(index: expression(open.upper, round.lower), weight: open.t * (1 - round.t)),
-            Pick(index: expression(open.upper, round.upper), weight: open.t * round.t),
-        ]
+        let mouth = keyMouths(index, lips: lips(mouth ?? pose.mouth, pose: pose))
         let (yaw, pitch) = angles(head: pose.head, viewer: viewer)
         let y = bracket(index.yaw, yaw)
         let p = bracket(index.pitch, pitch)
@@ -266,10 +272,11 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
             Pick(index: y.upper * columns + p.lower, weight: y.t * (1 - p.t)),
             Pick(index: y.upper * columns + p.upper, weight: y.t * p.t),
         ]
-        // Speaking, the mouth's shapes come first: the smile shows only as it closes.
-        let smiling = index.expressions.contains("smile") ? smile(pose) * (1 - min(state.x * 2, 1)) : 0
         func jaw(_ expression: Int) -> Float { expression < index.jaw.count ? index.jaw[expression] : 0 }
         let mouthJaw = mouth.reduce(0) { $0 + $1.weight * jaw($1.index) }
+        // Speaking, the mouth's shapes come first: the smile shows only as it closes.
+        let opening = min(max(mouthJaw / max(index.insideJaw, 1e-4), 0), 1)
+        let smiling = index.expressions.contains("smile") ? smile(pose) * (1 - min(opening * 2, 1)) : 0
         let smileJaw = index.expressions.firstIndex(of: "smile").map(jaw) ?? 0
         return Frame(
             mouth: mouth, lid: lid(pose), poses: poses, roll: pose.head.z, smile: smiling,
@@ -279,13 +286,13 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
     /// How long the mouth takes to follow, in seconds (`damp`).
     public static let mouthSmoothing: Float = 0.025
 
-    /// The mouth's openness and roundness, one step of a jaw with its weight (spec, § 8.1): critically damped,
-    /// it never overshoots. Followed as is, the animator's mouth twitched on a photograph; damped in 45 ms, it
-    /// lost a third of the syllables and no longer kept time with the voice. In 25 ms, it keeps the 3D heads'
-    /// wide movements with fewer jolts; it lags by about 15 ms, which `voiceLead` makes up for. `dt` in seconds.
+    /// The lips, one step of a jaw with its weight (spec, § 8.1): critically damped, they never overshoot.
+    /// Followed as is, the animator's mouth twitched on a photograph; damped in 45 ms, it lost a third of the
+    /// syllables and no longer kept time with the voice. In 25 ms, it keeps the 3D heads' wide movements with
+    /// fewer jolts; it lags by about 15 ms, which `voiceLead` makes up for. `dt` in seconds.
     public static func damp(
-        _ value: SIMD2<Float>, velocity: SIMD2<Float>, towards target: SIMD2<Float>, dt: Float
-    ) -> (value: SIMD2<Float>, velocity: SIMD2<Float>) {
+        _ value: SIMD8<Float>, velocity: SIMD8<Float>, towards target: SIMD8<Float>, dt: Float
+    ) -> (value: SIMD8<Float>, velocity: SIMD8<Float>) {
         let omega = 2 / mouthSmoothing
         let step = max(dt, 0)
         let x = omega * step

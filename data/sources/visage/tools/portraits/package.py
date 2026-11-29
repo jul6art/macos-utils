@@ -1,6 +1,6 @@
 """package.py <work dir> <package dir>: a Visage portrait (spec, § 8.1) from portrait_lib.py's work.
   base.jpg            the enlarged portrait, frontal, mouth closed
-  <expression>.jpg    the face's patch for each expression (open x round, half, blink), pasted at `patch`
+  <expression>.jpg    the face's patch for each expression (the key mouths, half, blink, smile), pasted at `patch`
   matte.png           the person against the background (Vision): the nights show around them
   flows.bin           float16 [yaw][pitch][h][w][2]: for each pose of the grid, where each point of the turned
                       portrait lies on the frontal one (0...1 of the portrait, y down)
@@ -36,8 +36,8 @@ def paste(expr4):
     return (warped * mask + src * (1 - mask)).astype(np.uint8)
 ys, xs = np.nonzero(mask[..., 0] > 0.004)
 x0, x1 = max(0, xs.min() - 4), min(W, xs.max() + 5); y0, y1 = max(0, ys.min() - 4), min(H, ys.max() + 5)
-names = [f"o{i}r{j}" for i in range(len(info["open"])) for j in range(len(info["round"]))] + ["half", "blink", "smile"]
-cv2.imwrite(f"{OUT}/base.jpg", paste(cv2.imread(f"{WORK}/expr4/o0r0.png")), [cv2.IMWRITE_JPEG_QUALITY, 92])
+names = [f"k{j:02d}" for j in range(len(info["keys"]))] + ["half", "blink", "smile"]
+cv2.imwrite(f"{OUT}/base.jpg", paste(cv2.imread(f"{WORK}/expr4/k00.png")), [cv2.IMWRITE_JPEG_QUALITY, 92])
 for n in names:
     cv2.imwrite(f"{OUT}/{n}.jpg", paste(cv2.imread(f"{WORK}/expr4/{n}.png"))[y0:y1, x0:x1], [cv2.IMWRITE_JPEG_QUALITY, 92])
 matte = cv2.imread(f"{WORK}/matte.png", cv2.IMREAD_GRAYSCALE)
@@ -63,8 +63,8 @@ person = cv2.resize(matte, (W, H), interpolation=cv2.INTER_LINEAR) > 127
 rows = np.arange(H)[:, None] < int(chin * H)
 ys, xs = np.nonzero(person & rows)
 head = [xs.min() / W, ys.min() / H, (xs.max() + 1) / W, chin]
-json.dump({"size": [W, H], "patch": [int(x0), int(y0), int(x1 - x0), int(y1 - y0)], "open": info["open"],
-           "round": info["round"], "yaw": info["yaw"], "pitch": info["pitch"], "flowSize": [fw, fh],
+json.dump({"size": [W, H], "patch": [int(x0), int(y0), int(x1 - x0), int(y1 - y0)], "keys": info["keys"],
+           "yaw": info["yaw"], "pitch": info["pitch"], "flowSize": [fw, fh],
            "eyes": [round(float(v), 4) for v in band], "head": [round(float(v), 4) for v in head],
            "expressions": names}, open(f"{OUT}/portrait.json", "w"), indent=1)
 total = sum(os.path.getsize(f"{OUT}/{f}") for f in os.listdir(OUT))
