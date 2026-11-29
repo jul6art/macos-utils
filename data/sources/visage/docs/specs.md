@@ -468,6 +468,9 @@ tools/portraits/
                        Anything V2 Small's depth of the portrait, and the points' grid laid over it; the
                        face's skin (§ 8.3)
   make.sh              all of it, into Resources/Faces/<id>
+  closelips.py         a bust's still with its lips shut (§ 8.4)
+  busts/<id>/          a bust's prompts: the person, the poses (§ 8.4)
+  bust.sh              the bust's poses, drawn then made portraits, into Resources/Faces/<id>/bust
 Resources/Faces/       the portraits, committed (faces.json lists them: id, name, gender)
 ```
 
@@ -629,6 +632,31 @@ photograph. 80 % at first launch.
 
 `Visage --render … --realism <0-100>` films at a given level, or sliding the gauge (`--realism 0-100`);
 `--snapshot` adds the sheet of the faces at 0 % and at 100 % (`faces.png`, `faces-real.png`).
+
+### 8.4 The bust: poses and gestures (2026-11-30)
+
+**Why.** A face speaks; a person also holds herself, and moves her hands. Asked for on 2026-11-29: the same person
+from the waist up, in a few poses (leaning on her hand, a little wave, thoughtful, explaining, a look over the
+shoulder) and gestures, rendered real. Clothed, always: the prompts ask for it and the negative prompt rules out
+the rest. Nova first.
+
+**The poses** (`sh tools/portraits/bust.sh <id>`, once the face's portrait is made): an image editor,
+Qwen-Image-Edit-2511 (Apache-2.0, run in 4 bits on Apple's GPU by mflux), draws the person anew from her portrait,
+in each pose's words (`tools/portraits/busts/<id>/poses.txt`, after `person.txt`: who she is, her clothes, the
+framing, the light; `negative.txt`), 1152 × 960, about 18 minutes a pose. Each still then goes through the
+portraits' chain (§ 8.1) as it is, without the enlargement, into `Resources/Faces/<id>/bust/<pose>`; `bust.json`
+lists the poses, the first one at rest. The models live in `~/.cache/visage-lab` with the others (`bust.sh`'s header).
+
+- **The face stays hers only when it is large in the picture**: from head to foot, the editor drew someone else
+  (2026-11-29); from the waist up, as the photograph that inspired the bust, it keeps her.
+- **Closed lips.** The editor keeps a smile's teeth even when asked for closed lips, and a portrait speaks from
+  its mouth at rest: `closelips.py` shuts them by LivePortrait's own lip retargeting, nothing else of the picture
+  moving (`shut` in `poses.txt`).
+- **The mouth at a bust's scale.** A face leaning on its hand (about 43°) is measured upright (§ 8.1, the inside),
+  and its key mouths opened half as wide as a portrait's: they are laid 1.8 times further (`VISAGE_DRAW`, the
+  second column of `poses.txt`).
+- **The frame.** A pose's `portrait.json` says its `frame`: the window frames the whole picture, as large as it
+  can, centred both ways, rather than the head (§ 8.1, the frame); its edges fade out as a portrait's do.
 
 ## 9. Window and settings
 
