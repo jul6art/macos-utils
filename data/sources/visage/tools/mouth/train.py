@@ -1,7 +1,7 @@
 """train.py <motion dir> <out dir>: a small network from the voice to the lips, trained on GRID.
 
 In: log-mel, 80 bands, 25 ms windows every 10 ms (16 kHz), less the voice's level as the app knows it live
-(mouthlib.level), then the corpus' mean and spread per band. Out: LivePortrait's six lip keypoints (18 numbers)
+(mouthlib.level), never below a floor per band, then the corpus' mean and spread per band. Out: LivePortrait's six lip keypoints (18 numbers)
 against the speaker's rest (the median of the silent frames), every 10 ms. Each output sees 500 ms of the past and
 100 ms ahead. Held out: one speaker whole (s20, eval-lips.py), and a tenth of the others' clips."""
 import glob, json, math, os, sys, time
@@ -44,6 +44,10 @@ for s, clips in data.items():
     if s == TEST: continue
     for c in clips: (val if rng.random() < 0.1 else train).append(c)
 test = data.get(TEST, [])
+# A floor per band, the quietest GRID gets (its 1st percentile, against the level): a synthetic voice's silences are
+# digital, far below any room's, and the network, which never heard them, kept the mouth open in them.
+floor = np.percentile(np.concatenate([c['mel'] for c in train]), 1, axis=0).astype(np.float32)
+for c in train + val + test: c['mel'] = np.maximum(c['mel'], floor)
 allmel = np.concatenate([c['mel'] for c in train]); mu, sd = allmel.mean(0), allmel.std(0) + 1e-5
 ally = np.concatenate([c['target'] for c in train]); ysd = ally.std(0) + 1e-6
 
@@ -107,7 +111,7 @@ print('opening from the lips: R² %.3f over %d frames' % (1 - np.var(O - A @ coe
 P = np.concatenate([predict(net, c, dev) for c in val]); Y = np.concatenate([c['target'] for c in val])
 gain = np.clip(Y.std(0) / np.maximum(P.std(0), 1e-6), 1, 2)
 print('gain per coordinate', np.round(gain, 2))
-np.savez(f'{OUT}/norm.npz', mu=mu, sd=sd, ysd=ysd * gain, opening=coef[:-1], gain=gain)
+np.savez(f'{OUT}/norm.npz', mu=mu, sd=sd, ysd=ysd * gain, opening=coef[:-1], gain=gain, floor=floor)
 json.dump(dict(past=PAST, ahead=AHEAD, bands=BANDS, sr=SR, hop=HOP, win=WIN, nfft=NFFT, lips=LIPS, test=TEST,
                params=sum(p.numel() for p in net.parameters())), open(f'{OUT}/net.json', 'w'))
 print('saved', sum(p.numel() for p in net.parameters()), 'parameters')

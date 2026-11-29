@@ -19,7 +19,7 @@ for f in sorted(glob.glob(f'{EVAL}/*.npz')):
     subprocess.run([APP, '--analyse', wav, f'{tmp}/{name}.json'], capture_output=True)
     sim = simulate(json.load(open(f'{tmp}/{name}.json')), 0.075, smoothing=0.025, close_after=True, close_speed=(0.015, 0.06), jaw_speed=(0.035, 0.05))
     today.append(best(real, sim[:, 0], sim[:, 4]))
-    mel = np.pad((features(d['audio']) - mu) / sd, ((PAST, AHEAD), (0, 0)), mode='edge')
+    mel = np.pad((features(d['audio'], n['floor']) - mu) / sd, ((PAST, AHEAD), (0, 0)), mode='edge')
     with torch.no_grad(): lips = net(torch.from_numpy(mel.T[None]))[0].T.numpy() * ysd
     new.append(best(real, np.arange(len(lips)) / 100, lips @ w))
 for label, rows in (('formant rules', today), ('the network', new)):

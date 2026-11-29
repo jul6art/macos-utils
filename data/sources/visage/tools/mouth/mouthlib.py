@@ -29,14 +29,15 @@ def level(energy):
         out[i] = value
     return out
 
-def features(pcm):
-    """log-mel per 10 ms, less the voice's level (level())."""
+def features(pcm, floor=None):
+    """log-mel per 10 ms, less the voice's level (level()); never below `floor` (per band, train.py's)."""
     x = pcm.astype(np.float32) / 32768
     n = 1 + max(0, (len(x) - WIN) // HOP)
     frames = np.lib.stride_tricks.sliding_window_view(np.pad(x, (0, WIN)), WIN)[::HOP][:n] * WINDOW
     power = np.abs(np.fft.rfft(frames, NFFT)) ** 2 / ((WINDOW ** 2).sum() * NFFT)
     logmel = np.log(power @ BANK.T + 1e-12)
-    return (logmel - level(logmel.mean(1))[:, None]).astype(np.float32)
+    out = logmel - level(logmel.mean(1))[:, None]
+    return (out if floor is None else np.maximum(out, floor)).astype(np.float32)
 
 class Net(nn.Module):
     """Valid convolutions, receptive field PAST + 1 + AHEAD frames."""

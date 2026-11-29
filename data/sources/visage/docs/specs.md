@@ -287,8 +287,8 @@ followed the real lips' with a correlation of 0.57.
 mouth's six main modes, the space of the portraits' key mouths (§ 8.1). Each mouth hears 500 ms of the voice
 before it and 100 ms after: it comes 100 ms late, within the delay D (§ 3). It runs hop by hop in the analysis'
 thread, with Accelerate: a few matrix products, no model runtime, on every Mac, Intel included. On the same 50
-sentences: **0.755**. Around the "b" and "p" of 299 words of sentences it never heard, the lips shut (within
-15 % of their range from their lowest) on **82 %**, against 42 % with the rules and 95 % for the real lips.
+sentences: **0.760**. Around the "b" and "p" of 299 words of sentences it never heard, the lips shut (within
+15 % of their range from their lowest) on **83 %**, against 42 % with the rules and 95 % for the real lips.
 
 **Learnt from.** The GRID corpus (34 speakers filmed reading short English sentences, CC BY 4.0): three
 speakers, 2,470 sentences, about two hours. On each frame, LivePortrait's own lip keypoints (§ 8.1), against
@@ -298,13 +298,15 @@ the level moved by ±4 dB, so that other voices sound like these. It never heard
 are the same, but a French "u" was never shown to it.
 
 **In.** The log-mel spectrum: 80 bands from 50 Hz to 7.6 kHz, 25 ms windows every 10 ms, the power over the
-window's energy and the transform's length, which no sample rate changes (at 44.1 and 48 kHz, the mouth moves
-within 5 % of its range of where it moves at 16 kHz); less the voice's level. The level is one known live:
-from −12 (in nats, a voice's usual level), it rises with the loud frames in 0.2 s and falls in 3 s, a frame
-more than 6 below it (a silence) leaving it be. The training takes the same rule (`mouthlib.level`): the
-first network learnt a sentence's 95th percentile, which nothing live can know before the sentence ends.
-Settled, two voices 6 dB apart open the mouth alike; the analysis lives as long as the capture, so the level
-is learnt once.
+window's energy and the transform's length, which no sample rate changes (the system's voices at 44.1 and
+48 kHz: nine hops in ten within 6 % of the mouth's range of where they put it at 16 kHz); less the voice's
+level. The level is one known live: from −12 (in nats, a voice's usual level), it rises with the loud frames in
+0.2 s and falls in 3 s, a frame more than 6 below it (a silence) leaving it be. The training takes the same rule
+(`mouthlib.level`): the first network learnt a sentence's 95th percentile, which nothing live can know before
+the sentence ends. Settled, two voices 6 dB apart open the mouth alike; the analysis lives as long as the
+capture, so the level is learnt once. Never below a floor per band, the quietest GRID gets (its 1st percentile
+against the level): a synthetic voice falls as silent as no room ever is, a tenth of its sound below anything
+GRID has, and the network, which never heard such silences, left the mouth open in them (2026-11-29).
 
 **Checked** (`LipReaderTests`): on a probe sound written by `export.py` (`lips-probe.json`), the app's lips
 are the training code's within 10⁻⁵; the sample rates and the level as above.
