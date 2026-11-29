@@ -151,7 +151,6 @@ public struct GestureFrame {
 }
 
 /// Plays a gesture's movie, from its start: decodes its frames in order, onto the GPU, as they are asked for.
-/// Opening it reads the movie's header: off the main thread.
 public final class GesturePlayer: @unchecked Sendable {
     public let gesture: Gesture
     private let reader: AVAssetReader
@@ -163,8 +162,18 @@ public final class GesturePlayer: @unchecked Sendable {
     /// The last pictures handed out, which frames still in flight on the GPU may read.
     private var kept: [CVMetalTexture] = []
 
-    public init(gesture: Gesture, device: MTLDevice) throws {
-        self.gesture = gesture
+    /// Opens the gesture's movie, its header read without blocking a thread: live, off the main thread.
+    public static func open(_ gesture: Gesture, device: MTLDevice) async throws -> GesturePlayer {
+        let asset = AVURLAsset(url: gesture.movie)
+        guard let track = try await asset.loadTracks(withMediaType: .video).first else {
+            throw PortraitHead.LoadError.unreadable(gesture.movie.lastPathComponent)
+        }
+        return try GesturePlayer(gesture: gesture, asset: asset, track: track, device: device)
+    }
+
+    /// Opens it on a thread that may wait, filming a file: never from a task, as it waits for one to read the
+    /// movie's header (several such waits at once could hold every thread of the tasks' pool).
+    public convenience init(gesture: Gesture, device: MTLDevice) throws {
         let asset = AVURLAsset(url: gesture.movie)
         let box = TrackBox()
         let done = DispatchSemaphore(value: 0)
@@ -173,11 +182,15 @@ public final class GesturePlayer: @unchecked Sendable {
             done.signal()
         }
         done.wait()
+        guard let track = box.track else { throw PortraitHead.LoadError.unreadable(gesture.movie.lastPathComponent) }
+        try self.init(gesture: gesture, asset: asset, track: track, device: device)
+    }
+
+    private init(gesture: Gesture, asset: AVURLAsset, track: AVAssetTrack, device: MTLDevice) throws {
+        self.gesture = gesture
         var textureCache: CVMetalTextureCache?
         CVMetalTextureCacheCreate(nil, nil, device, nil, &textureCache)
-        guard let track = box.track, let textureCache else {
-            throw PortraitHead.LoadError.unreadable(gesture.movie.lastPathComponent)
-        }
+        guard let textureCache else { throw PortraitHead.LoadError.unreadable(gesture.movie.lastPathComponent) }
         reader = try AVAssetReader(asset: asset)
         output = AVAssetReaderTrackOutput(
             track: track,

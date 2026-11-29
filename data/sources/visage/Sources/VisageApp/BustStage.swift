@@ -68,7 +68,7 @@ final class BustStage {
         let gesture = bust.gestures[index]
         let device = bust.device
         Task {
-            let player = await Task.detached { try? GesturePlayer(gesture: gesture, device: device) }.value
+            let player = try? await GesturePlayer.open(gesture, device: device)
             if let player, prepared[index] == nil { prepared[index] = player }
         }
     }
