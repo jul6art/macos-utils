@@ -209,7 +209,7 @@ final class AppModel {
         for slot in slots {
             slot.window.apply(slot.windowMode)
             slot.window.resize(scale: slot.faceScale, bust: slot.showsBust)
-            if slot.showsBust { slot.loadFace() }
+            if slot.showsBust { slot.loadFace(fading: false) }
         }
         if !defaults.bool(forKey: Key.welcomed) {
             welcomeWindow.show()

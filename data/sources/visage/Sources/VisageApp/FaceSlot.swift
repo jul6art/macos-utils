@@ -172,8 +172,9 @@ final class FaceSlot: Identifiable {
     }
 
     /// Reads the face, or its bust, off the main thread, then fades it in over the old one, even while it speaks.
-    /// The bust's director takes the stage; the preview shows its first pose, at rest.
-    func loadFace() {
+    /// The bust's director takes the stage; the preview shows its first pose, at rest. At launch (`fading`
+    /// false), the face already shows the bust's first pose: the bust takes its place at once, unseen.
+    func loadFace(fading: Bool = true) {
         let id = faceID
         let bust = showsBust
         Task {
@@ -186,8 +187,12 @@ final class FaceSlot: Identifiable {
                 BustStage(bust: $0, seed: UInt32(truncatingIfNeeded: Int(Date().timeIntervalSince1970)), live: true)
             }
             driver.renderer?.gesture = nil
-            driver.renderer?.fade(to: loaded.head)
-            if model?.selected === self { model?.previewDriver.renderer?.fade(to: loaded.head) }
+            if fading {
+                driver.renderer?.fade(to: loaded.head)
+                if model?.selected === self { model?.previewDriver.renderer?.fade(to: loaded.head) }
+            } else {
+                driver.renderer?.model = loaded.head
+            }
         }
     }
 }
