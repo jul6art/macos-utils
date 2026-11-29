@@ -183,7 +183,7 @@ enum HoloShaders {
             float4 colour;       // the hologram's colour
             float4 roll;         // cos, sin of the tilt; its pivot (zw)
             float4 mouthBox;     // where the mouth's inside lies: x0, y0, x1, y1
-            float4 inside;       // the jaw, the inside's own jaw, the expressions' count
+            float4 inside;       // the jaw, the inside's own jaw, the expressions' count, the face's own tilt
             float lid;           // 0 open, 0.5 half shut, 1 shut
             float realism;       // 0 the hologram's points, 1 the photograph
             float opacity;       // a change of face fades it
@@ -270,7 +270,9 @@ enum HoloShaders {
             }
             float2 box = p.mouthBox.zw - p.mouthBox.xy;
             float4 still = upper.sample(s, (at - p.mouthBox.xy) / box);
-            float3 jaw = lower.sample(s, (at + float2(0.0, p.inside.y - p.inside.x) - p.mouthBox.xy) / box).rgb;
+            // The lower teeth go down along the face: straight down, or a tilted face's own way down.
+            float2 down = float2(-sin(p.inside.w) / p.aspect, cos(p.inside.w));
+            float3 jaw = lower.sample(s, (at + down * (p.inside.y - p.inside.x) - p.mouthBox.xy) / box).rgb;
             look.colour = mix(face / max(cover, 1e-3), mix(jaw, still.rgb, still.a), inside);
             look.inside = inside;
             if (p.lid > 0.0) {

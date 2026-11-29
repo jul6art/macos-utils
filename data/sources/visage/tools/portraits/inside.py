@@ -12,7 +12,12 @@ tongue, which go down with the jaw. Each expression keeps its lips: where its ow
                the box down to the line between the upper and the lower teeth, a little lower than halfway.
   lower.jpg    over mouthBox: the lower teeth and the tongue, as the widest open expression shows them.
   portrait.json  mouthBox (x0, y0, x1, y1, 0 to 1 of the portrait), jaw (each expression's lower lip, in
-               its middle, below the face at rest's, in the portrait's heights), insideJaw (the widest open expression's)."""
+               its middle, below the face at rest's, in the portrait's heights), insideJaw (the widest open expression's),
+               tilt (the face's own, in radians, y down: its jaw goes down along it).
+
+A face tilted sideways (a pose leaning on a hand) is measured upright: its pictures are turned about the lips until
+the eyes lie level, and its layers are turned back onto the portrait. Under 10°, as every portrait made from a still
+(at most 6°), the face is measured as it stands."""
 import json, sys, cv2, numpy as np
 WORK, OUT, CODE = sys.argv[1:4]
 sys.path.insert(0, CODE)
@@ -29,6 +34,14 @@ lips = P("outerLips")
 seed = np.stack([P("leftPupil").mean(0), P("rightPupil").mean(0), P("nose").mean(0),
                  lips[lips[:, 0].argmin()], lips[lips[:, 0].argmax()]])
 if seed[0, 0] > seed[1, 0]: seed[[0, 1]] = seed[[1, 0]]
+tilt = float(np.arctan2(seed[1, 1] - seed[0, 1], seed[1, 0] - seed[0, 0]))
+upright = abs(np.degrees(tilt)) < 10
+if upright: tilt = 0.0
+TURN = cv2.getRotationMatrix2D(tuple(float(v) for v in lips.mean(0)), float(np.degrees(tilt)), 1.0)
+seed = (seed @ TURN[:, :2].T + TURN[:, 2]).astype(np.float32)
+def turn(image):
+    return image if upright else cv2.warpAffine(image, TURN, (W, H), flags=cv2.INTER_LINEAR,
+                                                borderMode=cv2.BORDER_REPLICATE)
 def landmarks(image):
     """Twice: the model frames the face better from its own landmarks than from Vision's five points (30 pixels
     too high on the lips, the first time)."""
@@ -39,11 +52,11 @@ def landmarks(image):
 OUTER, INNER, JAW = slice(48, 84), slice(84, 108), slice(101, 104)
 def expression(name):
     image = src.copy(); image[y0:y0 + h, x0:x0 + w] = cv2.imread(f"{OUT}/{name}.jpg")
-    return image
+    return turn(image)
 names = index["expressions"]
 images = [expression(n) for n in names]
 marks = [landmarks(i) for i in images]
-rest = landmarks(src)
+rest = landmarks(turn(src))
 seam = rest[JAW, 1].mean()
 # The lids' expressions only lay their eyes: their mouth is the face at rest's. Closed (k00), the lips' seam is
 # no inside.
@@ -133,12 +146,28 @@ def layer(where, upwards):
 upper = layer(above, True)
 lower = layer(~above, False)
 cover = cv2.GaussianBlur(above[crop].astype(np.float32), (0, 0), 0.8)
-cv2.imwrite(f"{OUT}/upper.png", np.dstack([upper, (cover * 255 + 0.5).astype(np.uint8)]), [cv2.IMWRITE_PNG_COMPRESSION, 9])
+upper = np.dstack([upper, (cover * 255 + 0.5).astype(np.uint8)])
+cavities = [(mask[crop] * 255 + 0.5).astype(np.uint8) for mask in masks]
+if not upright:
+    # Turned back onto the portrait: the box around the upright one's corners, each of its points read where it
+    # lay upright (the teeth and their cover carried on past the edges, the inside not).
+    BACK = cv2.invertAffineTransform(TURN)
+    corners = np.array([[bx0, by0], [bx1, by0], [bx0, by1], [bx1, by1]], np.float64) @ BACK[:, :2].T + BACK[:, 2]
+    nx0, ny0 = np.maximum(np.floor(corners.min(0)), 0).astype(int)
+    nx1, ny1 = np.minimum(np.ceil(corners.max(0)), [W, H]).astype(int)
+    M = TURN.copy(); M[:, 2] = TURN[:, :2] @ [nx0, ny0] + TURN[:, 2] - [bx0, by0]
+    def back(layer, border):
+        return cv2.warpAffine(layer, M, (int(nx1 - nx0), int(ny1 - ny0)),
+                              flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP, borderMode=border)
+    upper, lower = back(upper, cv2.BORDER_REPLICATE), back(lower, cv2.BORDER_REPLICATE)
+    cavities = [back(c, cv2.BORDER_CONSTANT) for c in cavities]
+    bx0, by0, bx1, by1 = int(nx0), int(ny0), int(nx1), int(ny1)
+cv2.imwrite(f"{OUT}/upper.png", upper, [cv2.IMWRITE_PNG_COMPRESSION, 9])
 cv2.imwrite(f"{OUT}/lower.jpg", lower, [cv2.IMWRITE_JPEG_QUALITY, 92])
-stack = np.vstack([(mask[crop] * 255 + 0.5).astype(np.uint8) for mask in masks])
-cv2.imwrite(f"{OUT}/cavity.png", stack, [cv2.IMWRITE_PNG_COMPRESSION, 9])
+cv2.imwrite(f"{OUT}/cavity.png", np.vstack(cavities), [cv2.IMWRITE_PNG_COMPRESSION, 9])
 index["mouthBox"] = [round(bx0 / W, 5), round(by0 / H, 5), round(bx1 / W, 5), round(by1 / H, 5)]
 index["jaw"] = [round(j, 5) for j in jaw]
 index["insideJaw"] = round(jaw[t], 5)
+index["tilt"] = round(tilt, 5)
 json.dump(index, open(f"{OUT}/portrait.json", "w"), indent=1)
 print("INSIDE", OUT, widest, (bx1 - bx0, by1 - by0), "jaw", round(min(jaw), 4), "to", round(max(jaw), 4))

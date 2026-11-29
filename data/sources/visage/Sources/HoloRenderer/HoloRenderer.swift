@@ -328,7 +328,7 @@ public final class HoloRenderer: @unchecked Sendable {
                 index.expressionFlowBox[3]), colour: uniforms.colour,
             roll: SIMD4(cos(frame.roll), sin(frame.roll), 0.5, 0.8),
             mouthBox: SIMD4(index.mouthBox[0], index.mouthBox[1], index.mouthBox[2], index.mouthBox[3]),
-            inside: SIMD4(frame.jaw, index.insideJaw, Float(index.expressions.count), 0), lid: frame.lid,
+            inside: SIMD4(frame.jaw, index.insideJaw, Float(index.expressions.count), index.tilt ?? 0), lid: frame.lid,
             realism: settings.realism,
             opacity: opacity, glow: uniforms.glow, aspect: size.x / size.y, density: Self.portraitDensity,
             time: uniforms.time, lines: Self.portraitLines)
