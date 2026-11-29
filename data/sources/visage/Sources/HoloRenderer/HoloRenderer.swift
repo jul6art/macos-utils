@@ -55,7 +55,7 @@ public final class HoloRenderer: @unchecked Sendable {
     /// The head fading out, and when it began to (the first frame drawn after the change).
     private var outgoing: (model: HeadModel, start: Double?)?
     /// The portrait's mouth, damped from frame to frame (`PortraitHead.damp`), and when it was.
-    private var portraitMouth: (portrait: ObjectIdentifier, value: SIMD2<Float>, velocity: SIMD2<Float>, time: Double)?
+    private var portraitMouth: (portrait: ObjectIdentifier, value: SIMD8<Float>, velocity: SIMD8<Float>, time: Double)?
 
     /// How long a change of face takes (spec, § 8.1: a fade, even while it speaks).
     public static let fadeDuration = 0.6
@@ -295,7 +295,7 @@ public final class HoloRenderer: @unchecked Sendable {
         encoder: MTLRenderCommandEncoder
     ) {
         let index = portrait.index
-        let target = SIMD2(PortraitHead.openness(pose), PortraitHead.roundness(pose))
+        let target = pose.mouth
         let time = Double(uniforms.time)
         let previous = portraitMouth.flatMap { $0.portrait == ObjectIdentifier(portrait) ? $0 : nil }
         let mouth =

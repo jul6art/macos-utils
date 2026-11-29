@@ -82,7 +82,10 @@ enum VideoRender {
             let hop = Int(((time + anticipation + renderer.model.voiceLead) * 100).rounded(.down))
             let voice = hop >= 0 && hop < analysis.frames.count ? analysis.frames[hop] : nil
             let moment: ConversationMoment = voice.map { $0.sound != .silence } == true ? .speaking : .waiting
-            let pose = animator.update(dt: 1 / Double(fps), voice: voice, moment: moment)
+            let heardHop = Int(((time + renderer.model.voiceLead) * 100).rounded(.down))
+            let lips = heardHop >= 0 && heardHop < analysis.frames.count ? analysis.frames[heardHop].mouth : []
+            let pose = animator.update(
+                dt: 1 / Double(fps), voice: voice, moment: moment, lips: lips.isEmpty ? nil : lips)
             guard
                 let pixels = renderer.renderPixels(
                     pose: pose, time: time, settings: settings, width: size.width, height: size.height)

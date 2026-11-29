@@ -9,12 +9,17 @@ how much of the lips' movement do a few K and widths keep?
 Out: coords (K × 6, the keys in the modes, over the scale), lips (K × 18, what each adds to a face's lips), modes,
 scale. The keys come rest first, then from the shut mouth to the widest open. k-means pulls its centres inwards,
 so the keys are spread by ENLARGE: the widest mouths stay within reach, and a mouth between keys is still mixed
-back to where it is, since coordinates and lips grow together."""
+back to where it is, since coordinates and lips grow together.
+
+The lips are drawn DRAWN times as far as GRID's keypoints moved: from GRID's small faces (360 × 288), LivePortrait's
+motion reads about half of a mouth's opening. Drawn as read, a key mouth on a portrait opened half as wide as the
+speakers' own lips near it (their inner lips' gap over their mouth's width at rest, 0.24 against 0.12); drawn
+twice as far, 0.18 to 0.30 against 0.24 to 0.30 (2026-11-29)."""
 import glob, os, sys, numpy as np
 MOTION, OUT = sys.argv[1:3]
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from mouthlib import LIPS
 G = os.path.expanduser('~/.cache/visage-lab/data/grid')
-K, M, ENLARGE = int(os.environ.get('K', 32)), 6, 1.25
+K, M, ENLARGE, DRAWN = int(os.environ.get('K', 32)), 6, 1.25, 2.0
 rng = np.random.default_rng(0)
 
 def quiet(spk, name, frames):
@@ -40,7 +45,7 @@ print('frames', len(D), 'modes', M, 'share', round(float((s[:M] ** 2).sum() / (s
       '| mode 0, 5th to 95th percentile:', np.round(np.percentile(Z[:, 0], [5, 95]), 2))
 
 def kmeans(X, k, iters=40):
-    C = X[rng.choice(len(X), k, replace=False)]
+    C = X[np.random.default_rng(k).choice(len(X), k, replace=False)]   # the same keys, tried first or not
     for _ in range(iters):
         lab = np.argmin(((X[:, None] - C[None]) ** 2).sum(-1), 1)
         C = np.stack([X[lab == j].mean(0) if (lab == j).any() else C[j] for j in range(k)])
@@ -63,7 +68,7 @@ for k in ([] if os.environ.get('QUICK') else (24, 32, 48)):
     print(f'K {k}: movement kept ' + ', '.join(f'{kept(keys, w):.3f} (width {w})' for w in (0.15, 0.25, 0.4)))
 keys = np.vstack([np.zeros(M), kmeans(sample, K - 1)]) * ENLARGE
 keys = np.vstack([keys[:1], keys[1:][np.argsort(-keys[1:, 0])]])
-np.savez(OUT, coords=keys.astype(np.float32), lips=((keys @ modes) * scale).astype(np.float32),
+np.savez(OUT, coords=keys.astype(np.float32), lips=((keys @ modes) * scale * DRAWN).astype(np.float32),
          modes=modes.astype(np.float32), scale=np.float32(scale))
 print('saved', K, 'keys; mode 0 from', np.round(keys[:, 0].max(), 2), 'to', np.round(keys[:, 0].min(), 2),
       '| movement kept', round(float(kept(keys, 0.25)), 3))
