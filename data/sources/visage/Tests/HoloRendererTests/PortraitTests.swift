@@ -162,6 +162,23 @@ struct PortraitTests {
         #expect(abs(PortraitHead.lid(pose([(.eyeBlinkRight, 0.55)])) - 0.5) < 1e-5)
     }
 
+    @Test("a face leaning sideways says its tilt; one upright, as every shipped portrait, says none")
+    func tilt() throws {
+        let fields = """
+            "size": [100, 80], "patch": [0, 0, 100, 80], "keys": [[0, 0, 0, 0, 0, 0]], "yaw": [0], "pitch": [0],
+            "flowSize": [8, 6], "eyes": [0.2, 0.3, 0.8, 0.5], "head": [0.25, 0.05, 0.75, 0.8],
+            "expressions": ["k00"], "expressionFlowSize": [8, 6], "expressionFlowBox": [0.2, 0.2, 0.8, 0.9],
+            "mouthBox": [0.35, 0.6, 0.65, 0.8], "jaw": [0], "insideJaw": 0.04, "surfaceSize": [25, 20]
+            """
+        let decode = { (json: String) in try JSONDecoder().decode(PortraitHead.Index.self, from: Data(json.utf8)) }
+        #expect(try decode("{\(fields)}").tilt == nil)
+        #expect(try decode("{\(fields), \"tilt\": -0.745}").tilt == -0.745)
+        for id in Self.ids {
+            let data = try Data(contentsOf: Self.faces.appending(path: "\(id)/portrait.json"))
+            #expect((try JSONDecoder().decode(PortraitHead.Index.self, from: data).tilt ?? 0) == 0, "\(id)")
+        }
+    }
+
     @Test("a value beyond the grid takes its end")
     func bracket() {
         #expect(PortraitHead.bracket([0, 1, 2], -3) == (0, 1, 0))

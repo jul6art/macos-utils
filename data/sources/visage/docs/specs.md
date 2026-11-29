@@ -495,7 +495,7 @@ a free tool run at home is), Real-ESRGAN's x4plus weights (BSD-3), Depth Anythin
 - `cavity.png`, `upper.png`, `lower.jpg`, over the mouth's box: where each expression's mouth is open, one
   layer under the other; the upper teeth, and the lower teeth and the tongue, of the widest open expression;
 - `portrait.json`: the grids, the key mouths' coordinates, the eyes' band, the head's box (hair to chin), the
-  flows' sizes, the mouth's box, each expression's jaw.
+  flows' sizes, the mouth's box, each expression's jaw, the face's own tilt.
 
 **How a frame is drawn** (`PortraitHead`, § 8.2): the lips the network reads (`FacePose.mouth`, § 6.3) pick
 the four nearest key mouths, each weighted by a Gaussian of its distance against the nearest's
@@ -521,6 +521,10 @@ behind them: the widest open expression's upper teeth, still, as on the skull, i
 and tongue, which go down with the jaw (the lower lip's middle, each expression's `jaw`, mixed as the
 expressions are). Where the widest open mouth shows nothing, the mouth's own shadow. A slightly open mouth
 shows the upper teeth's edges; wide open, both rows and the tongue; never a tooth that comes and goes.
+A face leaning sideways (a pose with the cheek on a hand, about 40°) is measured upright: `inside.py` turns its
+pictures about the lips until the eyes lie level, finds the inside there, and turns the layers back; the lower
+teeth go down along the face (`tilt`), not the portrait. Under 10°, as every portrait made from a still (at most
+6°), the face is measured as it stands, and its layers are those it always had.
 
 **The mouth's pace.** Followed as is, the animator's mouth twitched on a photograph. The portrait's lips are
 damped as a jaw with its weight (`PortraitHead.damp`: critically, in about 25 ms, never beyond their target),

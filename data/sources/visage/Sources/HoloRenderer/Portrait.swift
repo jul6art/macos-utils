@@ -44,11 +44,15 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
         public let insideJaw: Float
         /// The size of the points' surface (surface.bin), width then height.
         public let surfaceSize: [Int]
+        /// The face's own tilt, in radians, y down (a pose leaning on a hand): the jaw goes down along the face,
+        /// not the portrait. None, or 0, for a face upright.
+        public let tilt: Float?
 
         public init(
             size: [Int], patch: [Int], keys: [[Float]], yaw: [Float], pitch: [Float], flowSize: [Int],
             eyes: [Float], head: [Float], expressions: [String], expressionFlowSize: [Int],
-            expressionFlowBox: [Float], mouthBox: [Float], jaw: [Float], insideJaw: Float, surfaceSize: [Int]
+            expressionFlowBox: [Float], mouthBox: [Float], jaw: [Float], insideJaw: Float, surfaceSize: [Int],
+            tilt: Float? = nil
         ) {
             self.size = size
             self.patch = patch
@@ -65,6 +69,7 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
             self.jaw = jaw
             self.insideJaw = insideJaw
             self.surfaceSize = surfaceSize
+            self.tilt = tilt
         }
     }
 
