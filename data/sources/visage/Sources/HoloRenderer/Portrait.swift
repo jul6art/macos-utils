@@ -170,7 +170,7 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
     }
 
     /// A file of float16 flows, layer after layer, as a 2D array texture of `rg16Float`.
-    private static func flows(_ file: URL, size: [Int], layers: Int, device: MTLDevice) throws -> MTLTexture {
+    static func flows(_ file: URL, size: [Int], layers: Int, device: MTLDevice) throws -> MTLTexture {
         let (width, height) = (size[0], size[1])
         let data = try Data(contentsOf: file)
         let layerBytes = width * height * 2 * MemoryLayout<UInt16>.size

@@ -184,6 +184,10 @@ enum HoloShaders {
             float4 roll;         // cos, sin of the tilt; its pivot (zw)
             float4 mouthBox;     // where the mouth's inside lies: x0, y0, x1, y1
             float4 inside;       // the jaw, the inside's own jaw, the expressions' count, the face's own tilt
+            float4 gesture;      // a bust's gesture (§ 8.4): its weight (0 none), its frame, its oval's angle
+            float4 faceX;        // the affine from the gesture's frame to the still, where the face lies: a, b, c
+            float4 faceY;        // and d, e, f
+            float4 oval;         // the face's oval on the still: centre, radii (in the picture's heights)
             float lid;           // 0 open, 0.5 half shut, 1 shut
             float realism;       // 0 the hologram's points, 1 the photograph
             float opacity;       // a change of face fades it
@@ -195,6 +199,15 @@ enum HoloShaders {
         };
 
         static float softBand(float v, float a, float b, float f) { return saturate((v - a) / f) * saturate((b - v) / f); }
+
+        /// How much of a point of the still is the face a gesture lays over its clip (§ 8.4): 1 inside its oval,
+        /// fading out at its edge, as the landmarks' hull, shrunk and softened.
+        static float ovalAt(constant PortraitUniforms& p, float2 at) {
+            float2 d = (at - p.oval.xy) * float2(p.aspect, 1.0);
+            float c = cos(p.gesture.z), s = sin(p.gesture.z);
+            float2 local = float2(c * d.x + s * d.y, -s * d.x + c * d.y) / max(p.oval.zw, float2(1e-4));
+            return smoothstep(1.0, 0.7, length(local));
+        }
 
         /// One expression's flow at a point of the frontal portrait: where that point of the expression lies on the
         /// face at rest, as an offset. None outside the moving face.
@@ -299,18 +312,32 @@ enum HoloShaders {
                                          texture2d<float> upper [[texture(14)]],
                                          texture2d<float> lower [[texture(15)]],
                                          texture2d_array<float> surface [[texture(16)]],
-                                         texture2d<float> skin [[texture(17)]]) {
+                                         texture2d<float> skin [[texture(17)]],
+                                         texture2d<float> movie [[texture(18)]],
+                                         texture2d_array<float> gestureFlows [[texture(19)]]) {
             constexpr sampler s(filter::linear, address::clamp_to_edge);
             const float3 luma = float3(0.299, 0.587, 0.114);
-            float2 uv = in.uv * p.fit.xy + p.fit.zw;
+            float2 picture = in.uv * p.fit.xy + p.fit.zw;
             // The tilt, about the neck, in square units: the picture turns counter-clockwise on the screen.
-            float2 d = (uv - p.roll.zw) * float2(p.aspect, 1.0);
+            float2 d = (picture - p.roll.zw) * float2(p.aspect, 1.0);
             d = float2(p.roll.x * d.x - p.roll.y * d.y, p.roll.y * d.x + p.roll.x * d.y);
-            uv = p.roll.zw + d / float2(p.aspect, 1.0);
+            float2 uv = p.roll.zw + d / float2(p.aspect, 1.0);
             if (any(uv < 0.0) || any(uv > 1.0)) { return float4(0.0); }
             // The portrait's own edges fade out: the top of a still cut in the hair, the shoulders.
             float frame = smoothstep(0.0, 0.05, uv.y) * smoothstep(0.0, 0.12, 1.0 - uv.y)
                         * smoothstep(0.0, 0.04, uv.x) * smoothstep(0.0, 0.04, 1.0 - uv.x);
+            // A bust's gesture (§ 8.4): the clip's frame shows the body; inside the face's oval, the still's face,
+            // laid where the frame's face lies, speaks. Each point of the frame reads the still where it lies on it:
+            // the face by the affine, the body by its flow, so that the hologram's points ride on both.
+            float g = p.gesture.x;
+            float laid = 0.0;
+            if (g > 0.0) {
+                float3 q = float3(picture, 1.0);
+                float2 still = float2(dot(p.faceX.xyz, q), dot(p.faceY.xyz, q));
+                float2 body = picture + gestureFlows.sample(s, picture, uint(p.gesture.y + 0.5)).xy;
+                laid = ovalAt(p, still);
+                uv = mix(uv, mix(body, still, laid), g);
+            }
             float2 flow = float2(0.0);
             for (int k = 0; k < 4; k++) {
                 if (p.poseWeights[k] > 0.0) { flow += p.poseWeights[k] * flows.sample(s, uv, uint(p.poseLayers[k] + 0.5)).xy; }
@@ -324,8 +351,15 @@ enum HoloShaders {
             Look look = lookAt(at, p, s, base, m0, m1, m2, m3, halfShut, shut, smiling, moves, cavity, upper, lower);
             float3 here = look.colour;
             float2 rest = look.rest;
-            float lit = saturate(dot(here, luma));
             float person = matte.sample(s, at).r;
+            if (g > 0.0) {
+                // The movie: the frame above, its matte below.
+                float clip = g * (1.0 - laid);
+                float2 m = float2(picture.x, min(picture.y, 0.998) * 0.5);
+                here = mix(here, movie.sample(s, m).rgb, clip);
+                person = mix(person, movie.sample(s, m + float2(0.0, 0.5)).r, clip);
+            }
+            float lit = saturate(dot(here, luma));
             float points = 1.0 - p.realism;
             if (points > 0.0) {
                 // The points lie on the face as the 3D heads' lay on their mesh (§ 8.3): on a grid laid over the

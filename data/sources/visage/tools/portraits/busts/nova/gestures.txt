@@ -1,0 +1,6 @@
+# <gesture> <pose> <what the clip shows>: the bust's gestures (bust.sh), each a clip the video model makes from its
+# pose's still, two seconds, then played there and back.
+lift cheek A realistic video of the woman resting her cheek on her hand. She slowly lifts her head from her hand, looks into the camera and smiles softly, with small natural movements. Her face, hair and clothes stay the same. Static camera, plain dark background.
+fingers cheek A realistic video of the woman resting her cheek on her hand. She blinks slowly and her fingers move slightly against her cheek, with a soft smile. Her face stays exactly the same and nearly still, only her hand moves. Static camera, plain dark background.
+hello wave A realistic video of the woman waving hello. She gently waves her raised hand twice, with a warm closed-mouth smile. Her face stays exactly the same and nearly still, only her hand moves. Static camera, plain dark background.
+hand explain A realistic video of the woman explaining something. She slowly moves her open hand as she explains, with a friendly expression. Her face stays exactly the same and nearly still, only her hand moves. Static camera, plain dark background.
