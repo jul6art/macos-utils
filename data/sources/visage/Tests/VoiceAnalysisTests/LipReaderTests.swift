@@ -88,6 +88,18 @@ struct LipReaderTests {
         #expect(Self.gap(reference, other) < 0.3)
     }
 
+    @Test("A voice read wide open is brought back to the people's mouth as they speak")
+    func recentred() throws {
+        let model = try Self.model.get()
+        // The test's voice, which the network reads far more open than people speak, for eight seconds: over the
+        // last two, its mouth sits where theirs does on average.
+        let mouths = Self.read(Self.voice(rate: 16_000, seconds: 8), rate: 16_000, model: model)
+        let last = mouths.suffix(200).map { Double($0[0]) }
+        let mean = last.reduce(0, +) / Double(last.count)
+        #expect(abs(mean - model.voice.mean[0]) < 0.3)
+        #expect(abs(Double(mouths[20][0]) - model.voice.mean[0]) > 1)
+    }
+
     @Test("A louder voice opens the mouth alike, once its level is known")
     func louder() throws {
         let model = try Self.model.get()

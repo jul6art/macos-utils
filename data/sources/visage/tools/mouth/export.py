@@ -1,8 +1,8 @@
 """export.py <model dir> <mouths.npz> <out dir> <probe.json>: the network for the app (LipReader.swift).
 
-lips.json: its shape, the voice's level rule and the features' floor. lips.bin (float32): the bands' mean and spread, each layer's weights
-[out][in × kernel] and biases, the head's. The head gives the key mouths' coordinates directly: the lips it
-predicts, in the main modes, over the scale.
+lips.json: its shape, the voice's level rule, the features' floor and the people's mean mouth (mouthlib.adapt).
+lips.bin (float32): the bands' mean and spread, each layer's weights [out][in × kernel] and biases, the head's.
+The head gives the key mouths' coordinates directly: the lips it predicts, in the main modes, over the scale.
 
 probe.json, for the app's tests (LipReaderTests.swift): a voice-like sound (probe()) and the mouth this network reads
 in it, hop by hop, but for the last hops, which see past the sound's end (silence in the app, the last frame again
@@ -25,7 +25,8 @@ os.makedirs(OUT, exist_ok=True)
 np.concatenate([b.astype('<f4').ravel() for b in blobs]).tofile(f'{OUT}/lips.bin')
 json.dump(dict(bands=BANDS, channels=int(state[convs[0]].shape[0]), kernel=5, dilations=[1, 2, 4, 8], past=PAST,
                ahead=AHEAD, outputs=int(head_w.shape[0]),
-               level=dict(start=LEVEL0, gate=GATE, rise=RISE, fall=FALL), floor=[float(v) for v in n['floor']]),
+               level=dict(start=LEVEL0, gate=GATE, rise=RISE, fall=FALL), floor=[float(v) for v in n['floor']],
+               voice=dict(mean=[float(v) for v in project @ n['speaking']], time=VOICE)),
           open(f'{OUT}/lips.json', 'w'), indent=1)
 print('EXPORTED', os.path.getsize(f'{OUT}/lips.bin'), 'bytes', head_w.shape)
 
@@ -45,7 +46,7 @@ pcm = probe()
 mel = np.pad((features(pcm, n['floor']) - n['mu']) / n['sd'], ((PAST, AHEAD), (0, 0)), mode='edge')
 net = Net(); net.load_state_dict(state); net.eval()
 with torch.no_grad(): lips = net(torch.from_numpy(mel.T[None]))[0].T.numpy() * n['ysd']
-mouth = (lips @ project.T)[:-AHEAD]
+mouth = adapt(lips @ project.T, spoken(pcm), project @ n['speaking'])[:-AHEAD]
 json.dump(dict(rate=SR, samples=base64.b64encode(pcm.tobytes()).decode(), mouth=np.round(mouth, 5).tolist()),
           open(PROBE, 'w'))
 print('PROBE', len(pcm), 'samples', len(mouth), 'hops')
