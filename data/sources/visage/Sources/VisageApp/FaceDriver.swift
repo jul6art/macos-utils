@@ -30,6 +30,8 @@ final class FaceDriver: NSObject, MTKViewDelegate {
     /// Where the conversation stands: speaking, listening, thinking, waiting (spec, § 7.2).
     private var conversation = ConversationTracker()
     private let start = CACurrentMediaTime()
+    /// A bust's director and gestures (spec, § 8.4), when the face shows its bust.
+    var stage: BustStage?
 
     init(model: AppModel, slot: FaceSlot? = nil, preview: Bool = false) {
         self.model = model
@@ -121,6 +123,7 @@ final class FaceDriver: NSObject, MTKViewDelegate {
                     Float(frame.minX - screen.frame.minX), Float(frame.minY - screen.frame.minY)) * scale
             settings.screenSize = SIMD2(Float(screen.frame.width), Float(screen.frame.height)) * scale
         }
+        stage?.update(dt: dt, aiVoiced: frame.map { $0.sound != .silence } == true, renderer: renderer)
         renderer.encode(
             pose: pose, time: now - start, settings: settings, into: drawable.texture, commandBuffer: commandBuffer)
         commandBuffer.present(drawable)

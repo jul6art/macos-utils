@@ -28,6 +28,7 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: 18) {
                         BrandCard(title: String(localized: "Face")) {
                             FaceGrid(model: model)
+                            BustToggle(model: model)
                             RealismSlider(model: model)
                             FaceSizeSlider(model: model)
                         }
@@ -153,6 +154,23 @@ struct RealismSlider: View {
             }
             Text("From the hologram's light to the photograph: the hologram fades as the face becomes real.")
                 .font(.caption).foregroundStyle(Palette.cendreClaire)
+        }
+    }
+}
+
+/// The face with its upper body, for a face that has a bust (spec, § 8.4).
+struct BustToggle: View {
+    let model: AppModel
+
+    var body: some View {
+        if FaceLibrary.hasBust(model.faceID) {
+            VStack(alignment: .leading, spacing: 4) {
+                Toggle("Bust", isOn: Binding(get: { model.bust }, set: { model.bust = $0 }))
+                Text(
+                    "The face with its upper body: another pose for each sentence, a gesture now and then in the silences."
+                )
+                .font(.caption).foregroundStyle(Palette.cendreClaire)
+            }
         }
     }
 }

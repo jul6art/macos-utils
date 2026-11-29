@@ -37,9 +37,11 @@ final class FaceWindowController: NSObject, NSWindowDelegate {
 
     var isVisible: Bool { window.isVisible }
 
-    /// The face's size, from half to twice the default window, about the window's centre.
-    func resize(scale: Double) {
-        let size = NSSize(width: Self.baseSize.width * scale, height: Self.baseSize.height * scale)
+    /// The face's size, from half to twice the default window, about the window's centre; a bust's window is as
+    /// wide as its pictures (spec, § 8.4).
+    func resize(scale: Double, bust: Bool = false) {
+        let base = bust ? Self.bustSize : Self.baseSize
+        let size = NSSize(width: base.width * scale, height: base.height * scale)
         let frame = window.frame
         let centre = NSPoint(x: frame.midX, y: frame.midY)
         window.setFrame(
@@ -48,6 +50,8 @@ final class FaceWindowController: NSObject, NSWindowDelegate {
     }
 
     static let baseSize = NSSize(width: 420, height: 520)
+    /// A bust's: as high as a face's, its pictures' 6 by 5.
+    static let bustSize = NSSize(width: 624, height: 520)
 
     func show() {
         window.orderFrontRegardless()

@@ -1,0 +1,15 @@
+{
+ "poses": [
+  "cheek",
+  "wave",
+  "think",
+  "explain",
+  "shoulder"
+ ],
+ "gestures": [
+  "lift",
+  "fingers",
+  "hello",
+  "hand"
+ ]
+}

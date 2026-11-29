@@ -1,5 +1,6 @@
 import AppKit
 import AudioSource
+import HoloRenderer
 import Observation
 import Shared
 
@@ -23,7 +24,16 @@ final class FaceSlot: Identifiable {
     var faceID: String {
         didSet {
             changed()
-            fadeToFace()
+            window.resize(scale: faceScale, bust: showsBust)
+            loadFace()
+        }
+    }
+    /// The face with its upper body, when it has one (spec, § 8.4): its poses, a gesture now and then.
+    var bust: Bool {
+        didSet {
+            changed()
+            window.resize(scale: faceScale, bust: showsBust)
+            loadFace()
         }
     }
     /// From the hologram of points (0) to the face as real as its model allows (1), spec § 8.3.
@@ -34,7 +44,7 @@ final class FaceSlot: Identifiable {
     var faceScale: Double {
         didSet {
             changed()
-            window.resize(scale: faceScale)
+            window.resize(scale: faceScale, bust: showsBust)
         }
     }
     /// The hologram's colour and layers (spec, § 8.2, § 9.2).
@@ -94,6 +104,7 @@ final class FaceSlot: Identifiable {
         static let windowMode = "windowMode"
         static let faceShown = "faceShown"
         static let backdrop = "backdrop"
+        static let bust = "bust"
     }
 
     /// A face from its saved settings: an entry of `faces`, or the settings Visage kept before there could
@@ -104,6 +115,7 @@ final class FaceSlot: Identifiable {
         connection = Connection(delayMilliseconds: delayMilliseconds)
         source = settings[Key.source] as? String
         faceID = FaceLibrary.known(settings[Key.face] as? String)
+        bust = settings[Key.bust] as? Bool ?? false
         // A portrait at first launch: real, the hologram's colour only touching it.
         realism = settings[Key.realism] as? Double ?? 0.8
         faceScale = min(max(settings[Key.faceScale] as? Double ?? 1, 0.5), 2)
@@ -125,13 +137,16 @@ final class FaceSlot: Identifiable {
             Key.id: id, Key.face: faceID, Key.realism: realism, Key.faceScale: faceScale,
             Key.holoColour: holoColour.rawValue, Key.halo: halo, Key.scanlines: scanlines, Key.projector: projector,
             Key.glitches: glitches, Key.windowMode: windowMode.rawValue, Key.faceShown: faceShown,
-            Key.backdrop: backdrop.rawValue,
+            Key.backdrop: backdrop.rawValue, Key.bust: bust,
         ]
         if let source { settings[Key.source] = source }
         return settings
     }
 
     static func id(of settings: [String: Any]) -> String? { settings[Key.id] as? String }
+
+    /// Whether it shows its bust: asked for, and the face has one.
+    var showsBust: Bool { bust && FaceLibrary.hasBust(faceID) }
 
     /// The face's name, and its AI's: how the menu and the settings tell the faces apart.
     var title: String {
@@ -154,13 +169,23 @@ final class FaceSlot: Identifiable {
         model?.save()
     }
 
-    private func fadeToFace() {
+    /// Reads the face, or its bust, off the main thread, then fades it in over the old one, even while it speaks.
+    /// The bust's director takes the stage; the preview shows its first pose, at rest.
+    func loadFace() {
         let id = faceID
+        let bust = showsBust
         Task {
-            let head = await Task.detached { FaceLibrary.model(id: id) }.value
-            guard id == faceID else { return }
-            driver.renderer?.fade(to: head)
-            if model?.selected === self { model?.previewDriver.renderer?.fade(to: head) }
+            let loaded = await Task.detached { () -> (head: HeadModel, bust: Bust?) in
+                if bust, let loaded = FaceLibrary.bust(id: id), let pose = loaded.poses.first { return (pose, loaded) }
+                return (FaceLibrary.model(id: id), nil)
+            }.value
+            guard id == faceID, bust == showsBust else { return }
+            driver.stage = loaded.bust.map {
+                BustStage(bust: $0, seed: UInt32(truncatingIfNeeded: Int(Date().timeIntervalSince1970)), live: true)
+            }
+            driver.renderer?.gesture = nil
+            driver.renderer?.fade(to: loaded.head)
+            if model?.selected === self { model?.previewDriver.renderer?.fade(to: loaded.head) }
         }
     }
 }

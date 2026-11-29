@@ -270,6 +270,7 @@ opens with a right click on the face.
 | Card | Setting | What it does |
 | --- | --- | --- |
 | **Face** | the grid | the faces, and the logo's point head |
+| | **Bust** | for a face that has one (Nova): the face with its upper body, another pose for each sentence, a gesture now and then in the silences, in a landscape window |
 | | **Realism** | from a hologram of light points (0 %) to the photograph (100 %) |
 | | **Face size** | 50 to 200 % of the default window |
 | **Hologram** | colour | Ember (the default), Azure, Mint, Rose or Ivory |
@@ -338,6 +339,21 @@ and deletable afterwards. The faces' names and genders are in
 [tools/mouth/](/data/sources/visage/tools/mouth/) remakes the lips' network and
 the key mouths from the GRID corpus (about 4 GB for the speakers used, deletable
 afterwards too).
+
+Nova also has a **bust**: the same person from the waist up, clothed, in five
+poses (leaning on her hand, a little wave, thoughtful, explaining, a look over
+her shoulder), each speaking as a face does, and four gestures between them.
+She takes another pose at the end of a sentence, and now and then, in the
+silences, she lifts her head, waves or moves her hand, then comes back to her
+pose; her own face, speaking and blinking, stays on her through every gesture.
+An image editor,
+[Qwen-Image-Edit-2511](https://huggingface.co/Qwen/Qwen-Image-Edit-2511)
+(Apache-2.0), drew the poses from her portrait, and a video model,
+[Wan2.2-TI2V-5B](https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B) (Apache-2.0),
+filmed the gestures, both once, on Apple's GPU;
+[bust.sh](/data/sources/visage/tools/portraits/bust.sh) makes a bust from the
+prompts in [busts/](/data/sources/visage/tools/portraits/busts/nova/) (about
+105 GB of models, deletable afterwards).
 
 How it works
 ------------

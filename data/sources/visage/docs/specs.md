@@ -700,6 +700,14 @@ one of its gestures; a pose without any, or one that has just made one, may give
 that has some, whose gesture follows once it has settled (1 s). A gesture plays to its end whatever the voice
 does, the face speaking on it, and nothing changes under it.
 
+**In the app**: a "Bust" switch in the settings, under the faces, and in the face's menu, for a face that has a
+bust: Nova's five poses (leaning on her hand at rest, a wave, thoughtful, explaining, over the shoulder) and four
+gestures, in `Resources/Faces/nova/bust` (about 21 MB). The window turns landscape, 624 × 520 (its pictures' 6 by
+5, times the face's size); the bust is read off the main thread, about a second, then fades in. Its five poses
+take about 195 MB of GPU memory; each gesture's movie is opened ahead, off the main thread, and decoded as it
+plays (`BustStage`). The settings' preview shows its first pose, at rest. `Visage --render … --bust` films a
+face's bust as its director makes it (960 × 800, the director seeded alike every time).
+
 ## 9. Window and settings
 
 ### 9.1 Two window modes
@@ -721,10 +729,10 @@ menu bar or the settings.
   windows opened behind the others. While the welcome, the connection or the settings are open, Visage
   becomes an ordinary app, in front, with an icon in the Dock; it goes back to the menu bar when they close.
 - **The settings**, in their own window in the charter's colours, the animated logo at the top: on the
-  left, the preview of the face at rest, as the choices make it; on the right, in cards, the face (grid,
-  realism gauge, size from 50 to 200 %), the hologram (colour, halo, scanlines, plinth and beam, flicker and
-  glitches), the conversation (is the AI listening? the microphone option, Siri among the AIs), the camera,
-  the window (the two modes, explained), the sync (delay, anticipation, lip offset).
+  left, the preview of the face at rest, as the choices make it; on the right, in cards, the face (grid, its
+  bust when it has one, realism gauge, size from 50 to 200 %), the hologram (colour, halo, scanlines, plinth
+  and beam, flicker and glitches), the conversation (is the AI listening? the microphone option, Siri among
+  the AIs), the camera, the window (the two modes, explained), the sync (delay, anticipation, lip offset).
 
 ### 9.3 Several faces (2026-11-28)
 
@@ -821,7 +829,8 @@ Sources/
   SpokenReply/     Claude Code's voice: the 🔊 line, the hooks' input, the choice of a voice
   VisageVoice/     visage-voice, Claude Code's voice (Contents/Helpers), and its embedded Info.plist
 Resources/
-  Faces/           the portraits (one folder each) and faces.json, made by tools/portraits
+  Faces/           the portraits (one folder each, a bust's poses and gestures in its bust/) and faces.json,
+                   made by tools/portraits
   Mouth/           the network that reads the lips from the voice, made by tools/mouth (§ 6.3)
   en.lproj/, fr.lproj/
 Tests/             one folder per module, and TestRunner.swift, the tests' entry point
@@ -883,7 +892,8 @@ the same gate.
   coordinates, its matte, its 35 flows and its mouth's inside, under 8 MB; the lips pick the nearest key
   mouths (the rest at rest, one key on it, two halfway), the jaw going down as they mix; every frame's weights
   add up to one; the face turns towards the viewer with the 3D head's signs; the lids; the portrait fills the
-  window's height; a bust's pose fills its own.
+  window's height; a bust's pose fills its own; Nova's bust, as shipped: five poses framed whole, four gestures
+  each back on its pose's still, its movie decoded onto the GPU, its picture over its matte.
 - **Gestures**: there and back, the movie's frame and the frame one way it shows; the gesture rising over the
   still and fading back into it; a gesture's index and flows, one per frame; a bust's poses fading one into the
   next without the person turning half transparent.

@@ -66,4 +66,46 @@ struct GestureTests {
         try write(faces: [face])
         #expect(throws: (any Error).self) { try Gesture(directory: directory, name: "hello", device: device) }
     }
+
+    private static let nova = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .appending(path: "../../Resources/Faces/nova/bust").standardized
+
+    @Test("Nova's bust, as shipped: five poses framed whole, four gestures, each back on its pose's still")
+    func shipped() throws {
+        let decoder = JSONDecoder()
+        let index = try decoder.decode(Bust.Index.self, from: Data(contentsOf: Self.nova.appending(path: "bust.json")))
+        #expect(index.poses.count == 5 && index.gestures.count == 4)
+        for pose in index.poses {
+            let portrait = try decoder.decode(
+                PortraitHead.Index.self, from: Data(contentsOf: Self.nova.appending(path: "\(pose)/portrait.json")))
+            #expect(portrait.frame == [0, 0, 1, 1], "\(pose)")
+            #expect(portrait.expressions.count == 35, "\(pose)")
+        }
+        let gestures = Self.nova.appending(path: "gestures")
+        for name in index.gestures {
+            let gesture = try decoder.decode(
+                Gesture.Index.self, from: Data(contentsOf: gestures.appending(path: "\(name).json")))
+            #expect(index.poses.contains(gesture.pose), "\(name)")
+            #expect(gesture.faces.count == gesture.frames, "\(name)")
+            #expect(gesture.faces.first == [1, 0, 0, 0, 1, 0], "\(name): its first frame is the still")
+            let flows = try FileManager.default.attributesOfItem(atPath: gestures.appending(path: "\(name).bin").path)
+            #expect(flows[.size] as? Int == gesture.frames * gesture.flowSize[0] * gesture.flowSize[1] * 4, "\(name)")
+        }
+    }
+
+    @Test("a gesture's movie decodes in order onto the GPU: its picture over its matte, there and back")
+    func movie() throws {
+        guard let device = MTLCreateSystemDefaultDevice() else { return }
+        let bust = try Bust(directory: Self.nova, device: device)
+        #expect(bust.poses.count == 5 && bust.gestures.count == 4)
+        #expect(bust.gesturePoses.allSatisfy { $0 < bust.poses.count })
+        let gesture = try #require(bust.gestures.first)
+        let player = try GesturePlayer(gesture: gesture, device: device)
+        let first = try #require(player.picture(0))
+        #expect(first.width == gesture.index.size[0] && first.height == 2 * gesture.index.size[1])
+        let last = 2 * gesture.index.frames - 2
+        #expect(player.picture(last) != nil)
+        // Past its end, the last picture decoded.
+        #expect(player.picture(last + 5) != nil)
+    }
 }
