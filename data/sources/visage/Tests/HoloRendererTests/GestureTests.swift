@@ -70,11 +70,11 @@ struct GestureTests {
     private static let nova = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         .appending(path: "../../Resources/Faces/nova/bust").standardized
 
-    @Test("Nova's bust, as shipped: five poses framed whole, four gestures, each back on its pose's still")
+    @Test("Nova's bust, as shipped: five poses framed whole, a gesture or two each, back on its still")
     func shipped() throws {
         let decoder = JSONDecoder()
         let index = try decoder.decode(Bust.Index.self, from: Data(contentsOf: Self.nova.appending(path: "bust.json")))
-        #expect(index.poses.count == 5 && index.gestures.count == 4)
+        #expect(index.poses.count == 5 && index.gestures.count == 6)
         for pose in index.poses {
             let portrait = try decoder.decode(
                 PortraitHead.Index.self, from: Data(contentsOf: Self.nova.appending(path: "\(pose)/portrait.json")))
@@ -97,7 +97,8 @@ struct GestureTests {
     func movie() async throws {
         guard let device = MTLCreateSystemDefaultDevice() else { return }
         let bust = try Bust(directory: Self.nova, device: device)
-        #expect(bust.poses.count == 5 && bust.gestures.count == 4)
+        #expect(bust.poses.count == 5 && bust.gestures.count == 6)
+        #expect(Set(bust.gesturePoses).count == 5, "every pose has its gesture")
         #expect(bust.gesturePoses.allSatisfy { $0 < bust.poses.count })
         let gesture = try #require(bust.gestures.first)
         let player = try await GesturePlayer.open(gesture, device: device)

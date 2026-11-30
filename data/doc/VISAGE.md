@@ -342,10 +342,11 @@ afterwards too).
 
 Nova also has a **bust**: the same person from the waist up, clothed, in five
 poses (leaning on her hand, a little wave, thoughtful, explaining, a look over
-her shoulder), each speaking as a face does, and four gestures between them.
-She takes another pose at the end of a sentence, and now and then, in the
-silences, she lifts her head, waves or moves her hand, then comes back to her
-pose; her own face, speaking and blinking, stays on her through every gesture.
+her shoulder), each speaking as a face does, and six gestures, one or two a
+pose. She takes another pose at the end of a sentence, and now and then, in
+the silences, she lifts her head, waves, moves her hand or her shoulder, then
+comes back to her pose; her own face, speaking and blinking, stays on her
+through every gesture.
 An image editor,
 [Qwen-Image-Edit-2511](https://huggingface.co/Qwen/Qwen-Image-Edit-2511)
 (Apache-2.0), drew the poses from her portrait, and a video model,
