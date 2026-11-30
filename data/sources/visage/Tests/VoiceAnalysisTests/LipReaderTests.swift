@@ -7,8 +7,10 @@ import Testing
 struct LipReaderTests {
     private static let here = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
 
-    /// The app's own network (Resources/Mouth).
-    private static let model = Result { try LipReader.Model(directory: here.appending(path: "../../Resources/Mouth")) }
+    /// The app's own networks (Resources/Mouth): the one that hears 100 ms ahead, and the one that hears nothing ahead.
+    private static let mouth = here.appending(path: "../../Resources/Mouth")
+    private static let model = Result { try LipReader.Model(directory: mouth) }
+    private static let now = Result { try LipReader.Model(directory: mouth, name: "lips-now") }
 
     /// tools/mouth/export.py's probe: a voice-like sound, and the mouth the training's code reads in it.
     private struct Probe: Decodable {
@@ -65,11 +67,11 @@ struct LipReaderTests {
         zip(a, b).dropFirst(from).map { zip($0, $1).map { abs($0 - $1) }.max() ?? 0 }.max() ?? 0
     }
 
-    @Test("The app reads the lips as the training's code does")
-    func parity() throws {
-        let model = try Self.model.get()
+    @Test("The app reads the lips as the training's code does", arguments: ["lips", "lips-now"])
+    func parity(_ name: String) throws {
+        let model = try LipReader.Model(directory: Self.mouth, name: name)
         let probe = try JSONDecoder().decode(
-            Probe.self, from: Data(contentsOf: Self.here.appending(path: "lips-probe.json")))
+            Probe.self, from: Data(contentsOf: Self.here.appending(path: "\(name)-probe.json")))
         let bytes = try #require(Data(base64Encoded: probe.samples))
         let samples = bytes.withUnsafeBytes {
             $0.bindMemory(to: Int16.self).map { Float(Int16(littleEndian: $0)) / 32768 }
@@ -78,6 +80,38 @@ struct LipReaderTests {
         #expect(mouths.count >= probe.mouth.count)
         #expect(mouths.first?.count == model.outputs)
         #expect(Self.gap(mouths, probe.mouth) < 0.001)
+    }
+
+    @Test("Heard as it is captured, a hop has its lips as soon as it is read; the other network's come 100 ms later")
+    func now() throws {
+        let analyzer = VoiceAnalyzer(sampleRate: 16_000, lips: try Self.model.get(), now: try Self.now.get())
+        var hops: [(latest: VoiceFrame, behind: VoiceFrame?)] = []
+        let voice = Self.voice(rate: 16_000, seconds: 1)
+        var start = 0
+        // As the capture hands it over, 10 ms at a time: each time, the hop just read, and the one 100 ms before.
+        while start + 160 <= voice.count {
+            voice.withUnsafeBufferPointer { analyzer.append(UnsafeBufferPointer(rebasing: $0[start..<start + 160])) }
+            start += 160
+            if let latest = analyzer.frame(atHop: analyzer.latestHop) {
+                hops.append((latest, analyzer.frame(atHop: analyzer.latestHop - 10)))
+            }
+        }
+        #expect(hops.count > 80)
+        #expect(hops.allSatisfy { $0.latest.mouthNow.count == 6 && $0.latest.mouth.isEmpty })
+        #expect(hops.dropFirst(10).allSatisfy { $0.behind?.mouth.count == 6 })
+    }
+
+    @Test("The network that hears nothing ahead reads the lips as the other does, a little less surely")
+    func nowFollows() throws {
+        let voice = Self.voice(rate: 16_000, seconds: 3)
+        let ahead = Self.read(voice, rate: 16_000, model: try Self.model.get()).map { Double($0[0]) }
+        let now = Self.read(voice, rate: 16_000, model: try Self.now.get()).map { Double($0[0]) }
+        let count = min(ahead.count, now.count) - 50
+        let (a, b) = (Array(ahead[50..<50 + count]), Array(now[50..<50 + count]))
+        let (ma, mb) = (a.reduce(0, +) / Double(count), b.reduce(0, +) / Double(count))
+        let covariance = zip(a, b).map { ($0 - ma) * ($1 - mb) }.reduce(0, +)
+        let spread = sqrt(a.map { ($0 - ma) * ($0 - ma) }.reduce(0, +) * b.map { ($0 - mb) * ($0 - mb) }.reduce(0, +))
+        #expect(covariance / spread > 0.8)
     }
 
     @Test("Every sample rate hears the same voice", arguments: [44_100.0, 48_000.0])

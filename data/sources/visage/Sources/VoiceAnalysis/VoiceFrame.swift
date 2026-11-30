@@ -56,4 +56,7 @@ public struct VoiceFrame: Sendable, Equatable, Codable {
     /// Where the lips stand among the key mouths (`LipReader`), written 100 ms after the hop; empty without a
     /// model, or not yet.
     public var mouth: [Float] = []
+    /// The same, from the voice up to the hop only (`LipReader.now`), written with it: for a sound heard as it is
+    /// captured. Empty without that model.
+    public var mouthNow: [Float] = []
 }

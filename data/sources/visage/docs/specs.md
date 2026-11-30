@@ -316,8 +316,16 @@ speakers as they speak). A voice's own mean mouth is followed over its spoken ho
 theirs (`mouthlib.adapt`); the movements stay the network's. On five system voices, every mean lands at −1.3,
 and four of them shut the lips in 37 to 49 % of their sound's dips, against 0 to 12 % (2026-11-29).
 
-**Checked** (`LipReaderTests`): on a probe sound written by `export.py` (`lips-probe.json`), the app's lips
-are the training code's within 10⁻⁵; the sample rates, the level and the recentring as above.
+**Heard as it is captured.** Siri's sound always passes through, and an app's in a voice mode (§ 5): Visage hears
+it as it is captured, with no delay D to read 100 ms ahead in. The portraits' lips then stayed at rest ("their
+lips no longer move when Siri or Claude speaks", 2026-11-30). A second network, the same but hearing 600 ms of
+the past and nothing ahead (`lips-now`, trained with `VISAGE_LIPS_AHEAD=0`), gives each hop's mouth with the hop;
+the face takes it whenever the first's is not there yet, never past the analysis. On s20's 50 sentences:
+**0.738**, 10 ms behind the real lips (the first: 0.794, on time).
+
+**Checked** (`LipReaderTests`): on a probe sound written by `export.py` (`lips-probe.json`, `lips-now-probe.json`),
+the app's lips are the training code's within 10⁻⁵; the sample rates, the level and the recentring as above; a
+hop has the second network's lips as soon as it is read, the first's 100 ms later.
 
 **The chain**, outside the app, once (`tools/mouth`; the models and the data in `~/.cache/visage-lab`, the
 corpus deleted once the network is made):
@@ -328,12 +336,13 @@ tools/mouth/
   extract.py           the same, with the 203 landmarks (the inner lips), slower: a tenth of the sentences
   eval-lips.py         the yardstick: a speaker kept apart (s20), 50 sentences, their lips' real opening
   mouthlib.py          what the scripts share: the features, the voice's level, the network
-  train.py             the network, about two minutes on Apple's GPU
+  train.py             the network, about two minutes on Apple's GPU; VISAGE_LIPS_AHEAD=0, the one hearing
+                       nothing ahead
   eval.py              the rules (sim.py replays them from `Visage --analyse`) against the network, on the
                        yardstick
   keys.py              the key mouths (§ 8.1), into tools/portraits/mouths.npz
   export.py            Resources/Mouth: the weights, their head turned into the key mouths' coordinates, the
-                       level's rule; and the tests' probe
+                       level's rule (lips, or lips-now); and the tests' probe
   regen.sh             the faces' key mouths made again, their poses kept
 ```
 

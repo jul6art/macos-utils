@@ -36,12 +36,18 @@ public final class VoiceAnalyzer: @unchecked Sendable {
 
     private var nextHop = 0
     private var profile = VoiceProfile()
-    /// The lips, from the voice (`LipReader.model`), when the app has the model.
+    /// The lips, from the voice (`LipReader.model`), when the app has the model; and from the voice up to the hop
+    /// only (`LipReader.now`).
     private let lips: LipReader?
+    private let lipsNow: LipReader?
     private var lastFrontness: Float = 0.5
     private static let lpcOrder = 12
 
-    public init(sampleRate: Double, keptSeconds: Double = 4) {
+    /// `lips` and `now`: the networks it reads the lips with, the app's by default.
+    public init(
+        sampleRate: Double, keptSeconds: Double = 4, lips: LipReader.Model? = LipReader.model,
+        now: LipReader.Model? = LipReader.now
+    ) {
         self.sampleRate = sampleRate
         hopFrames = Int((sampleRate / 100).rounded())
         keptHops = Int(keptSeconds * 100)
@@ -57,7 +63,8 @@ public final class VoiceAnalyzer: @unchecked Sendable {
         lpcWindow = Int(0.025 * lowRate)
         lpcHamming = vDSP.window(ofType: Float.self, usingSequence: .hamming, count: lpcWindow, isHalfWindow: false)
         pitchTracker = PitchTracker(sampleRate: lowRate)
-        lips = LipReader.model.map { LipReader(model: $0, sampleRate: sampleRate) }
+        self.lips = lips.map { LipReader(model: $0, sampleRate: sampleRate) }
+        lipsNow = now.map { LipReader(model: $0, sampleRate: sampleRate) }
 
         // Silence before the first sample, so the first hops have a past.
         let fullPad = fftSize
@@ -202,13 +209,19 @@ public final class VoiceAnalyzer: @unchecked Sendable {
         readLips(hop: hop)
     }
 
-    /// The network reads the hop's window, and gives the mouth of the hop `ahead` before.
+    /// Each network reads the hop's window, and gives the mouth of the hop `ahead` before: 10 hops for `lips`, this
+    /// one for `lipsNow`.
     private func readLips(hop: Int) {
-        guard let lips else { return }
-        let mouth = full.withUnsafeBufferPointer { lips.read($0.baseAddress! + (hop * hopFrames - fullStart)) }
-        guard let mouth else { return }
-        let index = hop - lips.ahead - firstHop
-        if index >= 0, index < frames.count { frames[index].mouth = mouth }
+        func read(_ reader: LipReader?, into mouth: WritableKeyPath<VoiceFrame, [Float]>) {
+            guard let reader,
+                let read = full.withUnsafeBufferPointer({ reader.read($0.baseAddress! + (hop * hopFrames - fullStart)) }
+                )
+            else { return }
+            let index = hop - reader.ahead - firstHop
+            if index >= 0, index < frames.count { frames[index][keyPath: mouth] = read }
+        }
+        read(lips, into: \.mouth)
+        read(lipsNow, into: \.mouthNow)
     }
 
     private func classify(
