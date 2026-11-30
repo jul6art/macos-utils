@@ -16,9 +16,11 @@ import Foundation
 /// Out: each voice's mouth recentred on the people's (`Model.Voice`). The network reads how a mouth moves better
 /// than where it sits: some voices it read wide open throughout.
 /// The network: four dilated convolutions and a head; each output sees 500 ms of the past and 100 ms ahead, so
-/// it comes 100 ms after its hop. No model runtime: a few matrix products a hop, on any Mac.
+/// it comes 100 ms after its hop. No model runtime: a few matrix products a hop, on any Mac. A sound heard as it is
+/// captured (Siri's, a voice mode's) leaves no 100 ms to hear past it: a second network, trained on the same lips,
+/// hears 600 ms of the past and nothing ahead (`now`), its mouth there with its hop.
 public final class LipReader {
-    /// The network's weights and the features' constants (Resources/Mouth/lips.json, lips.bin).
+    /// The network's weights and the features' constants (Resources/Mouth/lips.json, lips.bin; lips-now.*).
     public struct Model: Sendable {
         public let bands: Int
         public let channels: Int
@@ -59,11 +61,11 @@ public final class LipReader {
             let voice: Voice
         }
 
-        /// Reads lips.json and lips.bin in `directory`.
-        public init(directory: URL) throws {
+        /// Reads `name`.json and `name`.bin in `directory`.
+        public init(directory: URL, name: String = "lips") throws {
             let header = try JSONDecoder().decode(
-                Header.self, from: Data(contentsOf: directory.appending(path: "lips.json")))
-            let data = try Data(contentsOf: directory.appending(path: "lips.bin"))
+                Header.self, from: Data(contentsOf: directory.appending(path: "\(name).json")))
+            let data = try Data(contentsOf: directory.appending(path: "\(name).bin"))
             var floats = [Float](repeating: 0, count: data.count / 4)
             _ = floats.withUnsafeMutableBytes { data.copyBytes(to: $0) }
             var at = 0
@@ -101,6 +103,8 @@ public final class LipReader {
 
     /// The model the analyses use; the app sets it at launch, from its resources.
     nonisolated(unsafe) public static var model: Model?
+    /// The model that hears nothing ahead (lips-now), for a sound heard as it is captured; set with `model`.
+    nonisolated(unsafe) public static var now: Model?
 
     private let model: Model
     private let sampleRate: Double

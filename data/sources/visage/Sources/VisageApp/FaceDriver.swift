@@ -85,6 +85,14 @@ final class FaceDriver: NSObject, MTKViewDelegate {
                         break
                     }
                 }
+                // A sound heard as it is captured (Siri's, a voice mode's) gives the network no 100 ms to hear past
+                // it: the lips heard up to the instant (`LipReader.now`), never past the analysis.
+                if lips == nil,
+                    let mouth = voice.frame(atHop: min(Int(damped) / voice.hopFrames, voice.latestHop))?.mouthNow,
+                    !mouth.isEmpty
+                {
+                    lips = mouth
+                }
             }
         }
         let heard = preview || !model.microphone ? nil : model.microphoneLevel.personVoiced

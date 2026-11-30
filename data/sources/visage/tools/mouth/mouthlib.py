@@ -1,7 +1,10 @@
 """mouthlib.py: what the scripts of tools/mouth share: the voice's features and the network."""
 import os, numpy as np, torch, torch.nn as nn
 LIPS = [6, 12, 14, 17, 19, 20]
-PAST, AHEAD = 50, 10
+# How far ahead each output sees, in 10 ms frames: 10 for a sound played back late enough (lips.json), 0 for one heard
+# as it is captured, Siri's or a voice mode's (VISAGE_LIPS_AHEAD=0: lips-now.json). The past fills the rest.
+AHEAD = int(os.environ.get('VISAGE_LIPS_AHEAD', 10))
+PAST = 60 - AHEAD
 SR, HOP, WIN, NFFT, BANDS = 16000, 160, 400, 512, 80
 
 def mel_bank():
