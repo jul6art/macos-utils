@@ -7,6 +7,7 @@
 # gestures.txt. The face's portrait comes first (make.sh): its enlarged still is who the poses draw.
 #
 #   sh tools/portraits/bust.sh nova
+#   sh tools/portraits/bust.sh nova poses   # the stills and the poses only: to look at them before filming
 #
 # Each step keeps what it made in build/busts/<id>: run again, it makes only what is missing or older than what it
 # comes from (delete a still or a clip to draw it again). A still takes about 18 minutes, a pose's portrait a few,
@@ -25,6 +26,7 @@ set -euo pipefail
 
 DIR="$(cd "$(dirname "${0}")" && pwd)";
 ID="${1}";
+STAGE="${2:-all}";
 RECIPE="${DIR}/busts/${ID}";
 LAB="${VISAGE_LAB:-${HOME}/.cache/visage-lab}";
 PY="${LAB}/venv/bin/python";
@@ -113,6 +115,7 @@ while read -r pose draw lips words; do
 	pose "${pose}" "${draw}" "${lips}";
 	POSES="${POSES} ${pose}";
 done < "${RECIPE}/poses.txt";
+[ "${STAGE}" = "poses" ] && { echo "==> ${WORK}/stills"; exit 0; };
 
 GESTURES="";
 if [ -f "${RECIPE}/gestures.txt" ]; then
