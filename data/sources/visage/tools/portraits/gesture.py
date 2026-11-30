@@ -41,8 +41,12 @@ def landmarks(image): return cropper.crop_source_image(image, cropper.crop_cfg)[
 at_rest = landmarks(still)
 moves = [np.array([[1, 0, 0], [0, 1, 0]], np.float64)]
 for frame in frames[1:]:
-    M, _ = cv2.estimateAffinePartial2D(at_rest, landmarks(frame), method=cv2.LMEDS)
-    moves.append(M)
+    # A frame whose face cannot be found (a hand over it, a blur) keeps the last one's place.
+    try:
+        M, _ = cv2.estimateAffinePartial2D(at_rest, landmarks(frame), method=cv2.LMEDS)
+    except Exception:
+        M = None
+    moves.append(M if M is not None else moves[-1])
 # Smoothed over the frames, both ways: the landmarks jitter by a pixel from one frame to the next, the face must not.
 moves = np.array(moves)
 kernel = np.exp(-0.5 * (np.arange(-3, 4) / 1.2) ** 2); kernel /= kernel.sum()
