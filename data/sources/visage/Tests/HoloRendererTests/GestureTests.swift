@@ -67,29 +67,49 @@ struct GestureTests {
         #expect(throws: (any Error).self) { try Gesture(directory: directory, name: "hello", device: device) }
     }
 
-    private static let nova = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-        .appending(path: "../../Resources/Faces/nova/bust").standardized
+    private static let faces = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .appending(path: "../../Resources/Faces").standardized
+    private static let nova = faces.appending(path: "nova/bust")
 
-    @Test("Nova's bust, as shipped: five poses framed whole, a gesture or two each, back on its still")
+    /// The faces' busts, as shipped: those whose bust.json is there (bust.sh writes it last).
+    private static var busts: [URL] {
+        let faces = (try? FileManager.default.contentsOfDirectory(at: faces, includingPropertiesForKeys: nil)) ?? []
+        return faces.map { $0.appending(path: "bust") }
+            .filter { FileManager.default.fileExists(atPath: $0.appending(path: "bust.json").path) }
+            .sorted { $0.path < $1.path }
+    }
+
+    @Test("Every bust, as shipped: its poses framed whole, a gesture or two each, back on its still")
     func shipped() throws {
         let decoder = JSONDecoder()
-        let index = try decoder.decode(Bust.Index.self, from: Data(contentsOf: Self.nova.appending(path: "bust.json")))
-        #expect(index.poses.count == 5 && index.gestures.count == 6)
-        for pose in index.poses {
-            let portrait = try decoder.decode(
-                PortraitHead.Index.self, from: Data(contentsOf: Self.nova.appending(path: "\(pose)/portrait.json")))
-            #expect(portrait.frame == [0, 0, 1, 1], "\(pose)")
-            #expect(portrait.expressions.count == 35, "\(pose)")
-        }
-        let gestures = Self.nova.appending(path: "gestures")
-        for name in index.gestures {
-            let gesture = try decoder.decode(
-                Gesture.Index.self, from: Data(contentsOf: gestures.appending(path: "\(name).json")))
-            #expect(index.poses.contains(gesture.pose), "\(name)")
-            #expect(gesture.faces.count == gesture.frames, "\(name)")
-            #expect(gesture.faces.first == [1, 0, 0, 0, 1, 0], "\(name): its first frame is the still")
-            let flows = try FileManager.default.attributesOfItem(atPath: gestures.appending(path: "\(name).bin").path)
-            #expect(flows[.size] as? Int == gesture.frames * gesture.flowSize[0] * gesture.flowSize[1] * 4, "\(name)")
+        #expect(Self.busts.map { $0.deletingLastPathComponent().lastPathComponent }.contains("nova"))
+        for bust in Self.busts {
+            let face = bust.deletingLastPathComponent().lastPathComponent
+            let index = try decoder.decode(Bust.Index.self, from: Data(contentsOf: bust.appending(path: "bust.json")))
+            #expect(!index.poses.isEmpty, "\(face)")
+            for pose in index.poses {
+                let portrait = try decoder.decode(
+                    PortraitHead.Index.self, from: Data(contentsOf: bust.appending(path: "\(pose)/portrait.json")))
+                #expect(portrait.frame == [0, 0, 1, 1], "\(face) \(pose)")
+                #expect(portrait.expressions.count == 35, "\(face) \(pose)")
+            }
+            let gestures = bust.appending(path: "gestures")
+            var posed = Set<String>()
+            for name in index.gestures {
+                let gesture = try decoder.decode(
+                    Gesture.Index.self, from: Data(contentsOf: gestures.appending(path: "\(name).json")))
+                #expect(index.poses.contains(gesture.pose), "\(face) \(name)")
+                #expect(gesture.faces.count == gesture.frames, "\(face) \(name)")
+                #expect(gesture.faces.first == [1, 0, 0, 0, 1, 0], "\(face) \(name): its first frame is the still")
+                let flows = try FileManager.default.attributesOfItem(
+                    atPath: gestures.appending(path: "\(name).bin").path)
+                #expect(
+                    flows[.size] as? Int == gesture.frames * gesture.flowSize[0] * gesture.flowSize[1] * 4,
+                    "\(face) \(name)")
+                #expect(FileManager.default.fileExists(atPath: gestures.appending(path: "\(name).mp4").path))
+                posed.insert(gesture.pose)
+            }
+            #expect(posed == Set(index.poses), "\(face): every pose has its gesture")
         }
     }
 
