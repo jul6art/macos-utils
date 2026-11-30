@@ -712,7 +712,8 @@ does, the face speaking on it, and nothing changes under it.
 
 **In the app**: a "Bust" switch in the settings, under the faces, and in the face's menu, for a face that has a
 bust: Nova's five poses (leaning on her hand at rest, a wave, thoughtful, explaining, over the shoulder) and six
-gestures, in `Resources/Faces/nova/bust` (about 24 MB). The window turns landscape, 624 × 520 (its pictures' 6 by
+gestures, in `Resources/Faces/nova/bust` (about 24 MB); Iris's alike, from her own portrait, in her own colour
+(`iris/bust`, about 25 MB). The window turns landscape, 624 × 520 (its pictures' 6 by
 5, times the face's size); the bust is read off the main thread, about a second, then fades in. Its five poses
 take about 195 MB of GPU memory; each gesture's movie is opened ahead, off the main thread, and decoded as it
 plays (`BustStage`). The settings' preview shows its first pose, at rest. `Visage --render … --bust` films a
@@ -902,8 +903,8 @@ the same gate.
   coordinates, its matte, its 35 flows and its mouth's inside, under 8 MB; the lips pick the nearest key
   mouths (the rest at rest, one key on it, two halfway), the jaw going down as they mix; every frame's weights
   add up to one; the face turns towards the viewer with the 3D head's signs; the lids; the portrait fills the
-  window's height; a bust's pose fills its own; Nova's bust, as shipped: five poses framed whole, six gestures
-  each back on its pose's still, its movie decoded onto the GPU, its picture over its matte.
+  window's height; a bust's pose fills its own; every bust, as shipped: its poses framed whole, each with a gesture
+  that comes back on its still; Nova's gesture movie decoded onto the GPU, its picture over its matte.
 - **Gestures**: there and back, the movie's frame and the frame one way it shows; the gesture rising over the
   still and fading back into it; a gesture's index and flows, one per frame; a bust's poses fading one into the
   next without the person turning half transparent.
