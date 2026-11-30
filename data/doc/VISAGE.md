@@ -346,7 +346,13 @@ her shoulder), each speaking as a face does, and six gestures, one or two a
 pose. She takes another pose at the end of a sentence, and now and then, in
 the silences, she lifts her head, waves, moves her hand or her shoulder, then
 comes back to her pose; her own face, speaking and blinking, stays on her
-through every gesture.
+through every gesture. The *Bust* switch, under the faces in the settings and
+in the face's menu, turns it on; the window turns landscape.
+
+<p align="center">
+    <img src="/data/doc/images/visage/bust.webp" alt="Nova's bust: she speaks leaning on her hand, takes another pose, then waves in the silence" width="480">
+</p>
+
 An image editor,
 [Qwen-Image-Edit-2511](https://huggingface.co/Qwen/Qwen-Image-Edit-2511)
 (Apache-2.0), drew the poses from her portrait, and a video model,
