@@ -10,7 +10,7 @@
 #
 # Each step keeps what it made in build/busts/<id>: run again, it makes only what is missing or older than what it
 # comes from (delete a still or a clip to draw it again). A still takes about 18 minutes, a pose's portrait a few,
-# a clip about 13.
+# a clip about 6.
 #
 # Needs, besides make.sh's (its header), in ${VISAGE_LAB:-~/.cache/visage-lab}, deletable once the bust is made:
 #   body-venv/   Python 3.12 with mflux 0.24 (github.com/mflux-community/mflux, MIT): Qwen-Image-Edit on MLX
