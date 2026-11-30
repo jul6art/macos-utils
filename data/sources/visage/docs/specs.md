@@ -703,12 +703,13 @@ parallax hold still under a gesture: the clip moves the head. A bust's pose neve
 the one coming (1 − e² rather than 1 − e): the same person, mostly over herself, never turns half transparent.
 The portraits' mouth is damped once per frame, whichever portraits are drawn: two poses fading keep one mouth.
 
-**Who directs** (`BustDirector`, seeded): a pose holds a phrase or more. When the AI's voice pauses 0.35 s after
-a phrase voiced 0.8 s at least (a sentence's end, not a comma's, nor a mere "yes"), the bust takes another pose at
-random, once it has held this one 4 s: it never fidgets. In silence, after 2 s, then every 4 to 9 s, the pose makes
-one of its gestures; a pose without any, or one that has just made one, may give way (after its 4 s) to a pose
-that has some, whose gesture follows once it has settled (1 s). A gesture plays to its end whatever the voice
-does, the face speaking on it, and nothing changes under it.
+**Who directs** (`BustDirector`, seeded): the first pose is the bust at rest, the inspiration's (leaning on her
+hand), and it holds it almost all the time (asked on 2026-11-30: the poses changed at every sentence's end, too
+often). Once an hour, when the AI's voice pauses 0.35 s (a sentence's end, not a comma's) or is silent, the bust
+takes one of its other poses at random, whose gesture follows once it has settled (1 s); a minute later, the same
+way, it comes back to rest. In silence, after 2 s, then every 15 to 30 s, the pose makes one of its gestures,
+which comes back to it; a pose without any holds still. A gesture plays to its end whatever the voice does, the
+face speaking on it, and nothing changes under it.
 
 **In the app**: a "Bust" switch in the settings, under the faces, and in the face's menu, for a face that has a
 bust: Nova's five poses (leaning on her hand at rest, a wave, thoughtful, explaining, over the shoulder) and six
@@ -896,9 +897,11 @@ the same gate.
 
 - **Analysis**: on synthetic signals (vowels synthesised with known formants, fricative noises, silences
   and bursts). F1, F2, F0 and the detection of closures are checked.
-- **Animation**: mapping and springs, deterministically, with a fixed seed; a bust's director: another pose at a
-  phrase's end, never at a comma's nor before 4 s, gestures in silence played to their end under the voice, a pose
-  without gestures giving way to one that has some, the same scenes for the same seed.
+- **Animation**: mapping and springs, deterministically, with a fixed seed; a bust's director: the pose at rest
+  kept through phrases and silences, another for a minute once an hour, between two phrases, then the rest again
+  (over two and a half hours of conversation, at rest more than 95 % of the time), gestures in silence played to
+  their end under the voice, 15 to 30 s apart, a pose without gestures holding still, the same scenes for the same
+  seed.
 - **Portraits**: each portrait of `Resources/Faces` loads, with its 35 expressions and its key mouths'
   coordinates, its matte, its 35 flows and its mouth's inside, under 8 MB; the lips pick the nearest key
   mouths (the rest at rest, one key on it, two halfway), the jaw going down as they mix; every frame's weights

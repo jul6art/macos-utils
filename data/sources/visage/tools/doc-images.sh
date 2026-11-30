@@ -57,9 +57,9 @@ img2webp -loop 0 -lossy -q 70 -m 6 -d 67 $(find "${WORK}/frames" -name '*.png' |
 	-o "${OUT}/speaking.webp" >/dev/null;
 
 echo "==> Nova's bust";
-# Three sentences, another pose once the first has held; then a silence, and a gesture in it.
-say -v "${VOICE}" -o "${WORK}/bust.aiff" "Hello, I am Nova. [[slnc 700]] Now I have a body too, \
-and I talk with my hands. [[slnc 700]] And in the silences, I move a little, as you would. [[slnc 7000]]";
+# Three sentences, leaning on her hand, the pose at rest; then a silence, and a gesture in it.
+say -v "${VOICE}" -o "${WORK}/bust.aiff" "Hello, I am Nova. [[slnc 700]] Now I have a body too. [[slnc 700]] \
+And in the silences, I move a little, as you would. [[slnc 7000]]";
 visage --render "${WORK}/bust.aiff" "${WORK}/bust.mov" --face nova --realism 100 --bust --mute >/dev/null;
 mkdir "${WORK}/bust";
 ffmpeg -loglevel error -i "${WORK}/bust.mov" -vf "fps=12,scale=480:-1:flags=lanczos" "${WORK}/bust/%04d.png";

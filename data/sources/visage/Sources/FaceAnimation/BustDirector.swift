@@ -2,10 +2,10 @@ import Shared
 
 /// Who directs a bust (spec, § 8.4): which pose it holds, and when it makes a gesture.
 ///
-/// - A pose holds a phrase or more: when the AI's voice pauses at a phrase's end, the bust takes another pose, once
-///   it has held this one long enough.
-/// - In silence, now and then, it makes one of its pose's gestures; a pose without any, or one that has just made
-///   one, may give way to another pose that has some.
+/// - The first pose is the bust at rest: it holds it almost all the time. Once an hour, between two phrases or in
+///   silence, it takes another for a minute, then comes back to rest the same way.
+/// - In silence, now and then, it makes one of its pose's gestures, which come back to the pose; a pose without any
+///   holds still.
 /// - A gesture plays to its end, whatever the voice does: the face speaks on it. Nothing changes under it.
 ///
 /// Seeded: the same seed gives the same scenes, which the tests rely on.
@@ -18,16 +18,16 @@ public struct BustDirector {
         public var gestureTime: Double
     }
 
-    /// A pause this long ends a phrase: a sentence's, not a comma's.
+    /// A pause this long ends a phrase: a sentence's, not a comma's. A pose changes only past it, never inside one.
     public static let phraseEnd = 0.35
-    /// A phrase voiced this long at least earns another pose at its end: not a mere "yes".
-    public static let shortestPhrase = 0.8
-    /// A pose holds this long at least: the bust does not fidget.
-    public static let shortestPose = 4.0
+    /// How long the bust holds its pose at rest before taking another, in seconds: an hour.
+    public static let restFor = 3600.0
+    /// How long it holds the other pose before coming back to rest: a minute.
+    public static let awayFor = 60.0
     /// The silence before a gesture.
     public static let quietBeforeGesture = 2.0
-    /// Between two moments in silence, in seconds.
-    static let quietGap = 4.0...9.0
+    /// Between two gestures, in seconds of silence.
+    static let quietGap = 15.0...30.0
     /// A new pose fades in (the renderer's fade, 0.6 s): no gesture starts before it has settled.
     public static let settle = 1.0
 
@@ -38,13 +38,9 @@ public struct BustDirector {
     private var time = 0.0
     private var poseSince = 0.0
     private var lastVoice = -Double.infinity
-    /// How long the phrase under way has been voiced.
-    private var phraseVoiced = 0.0
-    /// The next moment in silence, at the earliest.
+    /// The next gesture, at the earliest.
     private var nextQuiet: Double
     private var lastGesture: Int?
-    /// Whether the last moment in silence was a gesture: the next may be a pose.
-    private var gestured = false
 
     /// `poses`: how many the bust has, the first at rest; `gestures`: each one's pose and duration.
     public init(poses: Int, gestures: [(pose: Int, duration: Double)], seed: UInt32) {
@@ -57,54 +53,50 @@ public struct BustDirector {
     /// Advances by `dt` seconds; `aiVoiced`: the AI's voice sounds in this frame.
     public mutating func update(dt: Double, aiVoiced: Bool) -> Scene {
         time += dt
-        if aiVoiced {
-            if time - lastVoice > Self.phraseEnd { phraseVoiced = 0 }
-            phraseVoiced += dt
-            lastVoice = time
-        }
+        if aiVoiced { lastVoice = time }
         if let gesture = scene.gesture {
             scene.gestureTime += dt
             if scene.gestureTime < gestures[gesture].duration { return scene }
             scene.gesture = nil
             scene.gestureTime = 0
             nextQuiet = time + gap()
-        }
-        let silent = time - lastVoice
-        let held = time - poseSince
-        // A phrase has ended: another pose, if this one has held.
-        if silent >= Self.phraseEnd, phraseVoiced > 0 {
-            if phraseVoiced >= Self.shortestPhrase, held >= Self.shortestPose { take(Array(0..<poseCount)) }
-            phraseVoiced = 0
+            // Back on its still: nothing else in the frame where it ends.
             return scene
         }
-        guard silent >= Self.quietBeforeGesture, time >= nextQuiet, held >= Self.settle else { return scene }
-        let own = gestures.indices.filter { gestures[$0].pose == scene.pose }
-        let moving = Set(gestures.map(\.pose)).filter { $0 != scene.pose }.sorted()
-        if !own.isEmpty, !gestured || moving.isEmpty || random.next() < 0.5 {
-            let fresh = own.count > 1 ? own.filter { $0 != lastGesture } : own
-            let gesture = fresh[min(Int(random.next() * Double(fresh.count)), fresh.count - 1)]
-            scene.gesture = gesture
-            scene.gestureTime = 0
-            lastGesture = gesture
-            gestured = true
-        } else if !moving.isEmpty, held >= Self.shortestPose {
-            // A pose that has gestures: one follows once it has settled.
-            take(moving)
-            gestured = false
-            nextQuiet = time + Self.settle
-        } else if held >= Self.shortestPose {
-            take(Array(0..<poseCount))
-            nextQuiet = time + gap()
+        let silent = time - lastVoice
+        guard silent >= Self.phraseEnd else { return scene }
+        // Between two phrases, or in silence: away from rest once its hour is up, back once its minute is.
+        if turn() {
+            // The pose of its minute shows its gesture once it has settled.
+            if scene.pose != 0 { nextQuiet = min(nextQuiet, time + Self.settle) }
+            return scene
         }
+        guard silent >= Self.quietBeforeGesture, time >= nextQuiet, time - poseSince >= Self.settle else {
+            return scene
+        }
+        let own = gestures.indices.filter { gestures[$0].pose == scene.pose }
+        guard !own.isEmpty else { return scene }
+        let fresh = own.count > 1 ? own.filter { $0 != lastGesture } : own
+        let gesture = fresh[min(Int(random.next() * Double(fresh.count)), fresh.count - 1)]
+        scene.gesture = gesture
+        scene.gestureTime = 0
+        lastGesture = gesture
         return scene
     }
 
-    /// Another pose than the one held, at random among `poses`.
-    private mutating func take(_ poses: [Int]) {
-        let others = poses.filter { $0 != scene.pose }
-        guard !others.isEmpty else { return }
-        scene.pose = others[min(Int(random.next() * Double(others.count)), others.count - 1)]
+    /// Takes another pose when the one held has had its time: one of the others, at random, after the rest's hour;
+    /// the rest again after another's minute. Whether it did.
+    private mutating func turn() -> Bool {
+        let held = time - poseSince
+        if scene.pose == 0 {
+            guard poseCount > 1, held >= Self.restFor else { return false }
+            scene.pose = 1 + min(Int(random.next() * Double(poseCount - 1)), poseCount - 2)
+        } else {
+            guard held >= Self.awayFor else { return false }
+            scene.pose = 0
+        }
         poseSince = time
+        return true
     }
 
     private mutating func gap() -> Double {
