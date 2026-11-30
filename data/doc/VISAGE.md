@@ -270,7 +270,7 @@ opens with a right click on the face.
 | Card | Setting | What it does |
 | --- | --- | --- |
 | **Face** | the grid | the faces, and the logo's point head |
-| | **Bust** | for a face that has one (Nova, Iris): the face with its upper body, leaning on her hand (another pose a minute an hour), a gesture now and then in the silences, in a landscape window |
+| | **Bust** | for a face that has one (Nova, Iris, Vega): the face with its upper body, leaning on her hand (another pose a minute an hour), a gesture now and then in the silences, in a landscape window |
 | | **Realism** | from a hologram of light points (0 %) to the photograph (100 %) |
 | | **Face size** | 50 to 200 % of the default window |
 | **Hologram** | colour | Ember (the default), Azure, Mint, Rose or Ivory |
@@ -349,9 +349,9 @@ minute, then comes back to it. Now and then, in the silences, she lifts her
 head or moves her fingers (and, in another pose, waves, moves her hand or her
 shoulder), then comes back to her pose; her own face, speaking and blinking,
 stays on her through every gesture. The *Bust* switch, under the faces in the settings and
-in the face's menu, turns it on; the window turns landscape. Iris has one too:
-the same poses and gestures, drawn from her own portrait, her piping in her
-own colour.
+in the face's menu, turns it on; the window turns landscape. Iris and Vega have
+one too: the same poses and gestures, each drawn from her own portrait, her
+piping in her own colour.
 
 <p align="center">
     <img src="/data/doc/images/visage/bust.webp" alt="Nova's bust: she speaks leaning on her hand, then moves a little in the silence and comes back to her pose" width="480">
