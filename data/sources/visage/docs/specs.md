@@ -715,13 +715,14 @@ face speaking on it, and nothing changes under it.
 
 **In the app**: a "Bust" switch in the settings, under the faces, and in the face's menu, for a face that has a bust:
 Nova's five poses (leaning on her hand at rest, a wave, thoughtful, explaining, over the shoulder) and six gestures,
-in `Resources/Faces/nova/bust` (about 24 MB); Iris's, Vega's, Lyra's, Aurora's, Maia's, Luna's, Stella's and Celeste's
-alike, each from her own portrait, in her own colour (`iris/bust`, `vega/bust`, `lyra/bust`, `aurora/bust`,
-`maia/bust`, `luna/bust`, `stella/bust`, `celeste/bust`, about 25 MB each). The window turns landscape, 624 × 520 (its
-pictures' 6 by 5, times the face's size); the bust is read off the main thread, about a second, then fades in. Its
-five poses take about 195 MB of GPU memory; each gesture's movie is opened ahead, off the main thread, and decoded as
-it plays (`BustStage`). The settings' preview shows its first pose, at rest. `Visage --render … --bust` films a face's
-bust as its director makes it (960 × 800, the director seeded alike every time).
+in `Resources/Faces/nova/bust` (about 24 MB); Iris's, Vega's, Lyra's, Aurora's, Maia's, Luna's, Stella's, Celeste's
+and Elara's alike, each from her own portrait, in her own colour (`iris/bust`, `vega/bust`, `lyra/bust`,
+`aurora/bust`, `maia/bust`, `luna/bust`, `stella/bust`, `celeste/bust`, `elara/bust`, about 25 MB each). The window
+turns landscape, 624 × 520 (its pictures' 6 by 5, times the face's size); the bust is read off the main thread, about
+a second, then fades in. Its five poses take about 195 MB of GPU memory; each gesture's movie is opened ahead, off the
+main thread, and decoded as it plays (`BustStage`). The settings' preview shows its first pose, at rest.
+`Visage --render … --bust` films a face's bust as its director makes it (960 × 800, the director seeded alike every
+time).
 
 ## 9. Window and settings
 
