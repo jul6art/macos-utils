@@ -200,13 +200,12 @@ enum HoloShaders {
 
         static float softBand(float v, float a, float b, float f) { return saturate((v - a) / f) * saturate((b - v) / f); }
 
-        /// How much of a point of the still is the face a gesture lays over its clip (§ 8.4): 1 inside its oval,
-        /// fading out at its edge, as the landmarks' hull, shrunk and softened.
-        static float ovalAt(constant PortraitUniforms& p, float2 at) {
+        /// How far a point of the still lies from the centre of the face's oval a gesture lays (§ 8.4), in its
+        /// radii: 1 on its edge.
+        static float ovalRadius(constant PortraitUniforms& p, float2 at) {
             float2 d = (at - p.oval.xy) * float2(p.aspect, 1.0);
             float c = cos(p.gesture.z), s = sin(p.gesture.z);
-            float2 local = float2(c * d.x + s * d.y, -s * d.x + c * d.y) / max(p.oval.zw, float2(1e-4));
-            return smoothstep(1.0, 0.7, length(local));
+            return length(float2(c * d.x + s * d.y, -s * d.x + c * d.y) / max(p.oval.zw, float2(1e-4)));
         }
 
         /// One expression's flow at a point of the frontal portrait: where that point of the expression lies on the
@@ -328,14 +327,19 @@ enum HoloShaders {
                         * smoothstep(0.0, 0.04, uv.x) * smoothstep(0.0, 0.04, 1.0 - uv.x);
             // A bust's gesture (§ 8.4): the clip's frame shows the body; inside the face's oval, the still's face,
             // laid where the frame's face lies, speaks. Each point of the frame reads the still where it lies on it:
-            // the face by the affine, the body by its flow, so that the hologram's points ride on both.
+            // the face by the affine, the body by its flow, so that the hologram's points ride on both. The face is
+            // laid inside its oval (the landmarks' hull, shrunk and softened at its edge); the flow gives way to the
+            // affine from 1.3 of its radii to its edge: made on the clip's own face, which drifts, it would read the
+            // still's brows a second time in that soft edge (Stella's lift, 2026-12-05).
             float g = p.gesture.x;
             float laid = 0.0;
             if (g > 0.0) {
                 float3 q = float3(picture, 1.0);
                 float2 still = float2(dot(p.faceX.xyz, q), dot(p.faceY.xyz, q));
                 float2 body = picture + gestureFlows.sample(s, picture, uint(p.gesture.y + 0.5)).xy;
-                laid = ovalAt(p, still);
+                float radius = ovalRadius(p, still);
+                body = mix(body, still, smoothstep(1.3, 1.0, radius));
+                laid = smoothstep(1.0, 0.7, radius);
                 uv = mix(uv, mix(body, still, laid), g);
             }
             float2 flow = float2(0.0);

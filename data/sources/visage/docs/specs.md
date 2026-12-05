@@ -692,12 +692,14 @@ shoulder lifted: each pose has its own.
 - `<name>.json` holds the pose, the rate, the frames one way, each frame's face (the affine from its 0…1 to the
   still's) and the oval; `<name>.bin`, the flows; `<name>.mp4`, the movie (about 1.2 MB a gesture).
 
-**How a gesture is drawn** (`Gesture`, `GesturePlayer`): its movie is decoded in order, onto the GPU, as its
-frames come (`AVAssetReader`, a Metal texture over each picture), never held whole: a hundred frames would take
-190 MB. The pose's portrait is drawn as ever, but under a gesture each point of the window reads the still where
-it lies on it: inside the oval by the face's affine, around it by the body's flow; the colour and the matte are
-the movie's around the oval, the speaking portrait's inside. The head's own movements (§ 7.2) and the viewer's
-parallax hold still under a gesture: the clip moves the head. A bust's pose never tilts its whole picture.
+**How a gesture is drawn** (`Gesture`, `GesturePlayer`): its movie is decoded in order, onto the GPU, as its frames
+come (`AVAssetReader`, a Metal texture over each picture), never held whole: a hundred frames would take 190 MB. The
+pose's portrait is drawn as ever, but under a gesture each point of the window reads the still where it lies on it:
+inside the oval by the face's affine, around it by the body's flow, which gives way to the affine from 1.3 of the
+oval's radii to its edge (made on the clip's own face, which drifts, the flow read the still's brows a second time in
+the oval's soft edge: Stella's lift, 2026-12-05); the colour and the matte are the movie's around the oval, the
+speaking portrait's inside. The head's own movements (§ 7.2) and the viewer's parallax hold still under a gesture: the
+clip moves the head. A bust's pose never tilts its whole picture.
 
 **Changing poses** fades over 0.6 s, without the glitch of a change of face; the pose going stays longer under
 the one coming (1 − e² rather than 1 − e): the same person, mostly over herself, never turns half transparent.
