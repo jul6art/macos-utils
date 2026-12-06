@@ -38,15 +38,26 @@ final class FaceWindowController: NSObject, NSWindowDelegate {
     var isVisible: Bool { window.isVisible }
 
     /// The face's size, from half to twice the default window, about the window's centre; a bust's window is as
-    /// wide as its pictures (spec, § 8.4).
+    /// wide as its pictures (spec, § 8.4). Never larger than its screen: twice the default, 840 × 1040 points, is
+    /// taller than a 13-inch laptop's (2026-12-06), so the face shrinks to fit it, its proportions kept, and stays
+    /// on it.
     func resize(scale: Double, bust: Bool = false) {
         let base = bust ? Self.bustSize : Self.baseSize
         let size = NSSize(width: base.width * scale, height: base.height * scale)
         let frame = window.frame
-        let centre = NSPoint(x: frame.midX, y: frame.midY)
-        window.setFrame(
-            NSRect(x: centre.x - size.width / 2, y: centre.y - size.height / 2, width: size.width, height: size.height),
-            display: true, animate: window.isVisible)
+        var rect = NSRect(
+            x: frame.midX - size.width / 2, y: frame.midY - size.height / 2, width: size.width, height: size.height)
+        if let screen = (window.screen ?? NSScreen.main)?.visibleFrame { rect = Self.fitted(rect, in: screen) }
+        window.setFrame(rect, display: true, animate: window.isVisible)
+    }
+
+    /// `rect` shrunk about its centre until it fits `screen`, its proportions kept, then moved onto it.
+    static func fitted(_ rect: NSRect, in screen: NSRect) -> NSRect {
+        let fit = min(1, screen.width / rect.width, screen.height / rect.height)
+        let size = NSSize(width: rect.width * fit, height: rect.height * fit)
+        let x = min(max(rect.midX - size.width / 2, screen.minX), screen.maxX - size.width)
+        let y = min(max(rect.midY - size.height / 2, screen.minY), screen.maxY - size.height)
+        return NSRect(origin: NSPoint(x: x, y: y), size: size)
     }
 
     static let baseSize = NSSize(width: 420, height: 520)

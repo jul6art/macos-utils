@@ -118,19 +118,23 @@ final class FaceSlot: Identifiable {
         source = settings[Key.source] as? String
         faceID = FaceLibrary.known(settings[Key.face] as? String)
         bust = settings[Key.bust] as? Bool ?? false
-        // A portrait at first launch: real, the hologram's colour only touching it.
-        realism = settings[Key.realism] as? Double ?? 0.8
-        faceScale = min(max(settings[Key.faceScale] as? Double ?? 1, 0.5), 2)
+        // At first launch (2026-12-06): a portrait still more hologram than photograph, as large as it goes, in a
+        // classic window over the blue rain, without its bust.
+        realism = settings[Key.realism] as? Double ?? 0.4
+        faceScale = min(max(settings[Key.faceScale] as? Double ?? 2, 0.5), 2)
         holoColour = HoloColour(rawValue: settings[Key.holoColour] as? String ?? "") ?? .braise
         halo = settings[Key.halo] as? Double ?? 1
         scanlines = settings[Key.scanlines] as? Double ?? 1
         projector = settings[Key.projector] as? Bool ?? true
         glitches = settings[Key.glitches] as? Bool ?? true
-        windowMode = WindowMode(rawValue: settings[Key.windowMode] as? String ?? "") ?? .floating
+        windowMode = WindowMode(rawValue: settings[Key.windowMode] as? String ?? "") ?? .classic
         faceShown = settings[Key.faceShown] as? Bool ?? true
-        // Saved as a yes or no by the first version: yes was the neon night.
-        let saved = settings[Key.backdrop]
-        backdrop = Backdrop(rawValue: saved as? Int ?? ((saved as? Bool) == true ? 1 : 0)) ?? .none
+        // Saved as a yes or no by the first version: yes was the neon night. Never saved, the blue rain.
+        switch settings[Key.backdrop] {
+        case let night as Int: backdrop = Backdrop(rawValue: night) ?? .none
+        case let shown as Bool: backdrop = shown ? .neonNight : .none
+        default: backdrop = .blueRain
+        }
     }
 
     /// What is saved of it, in `faces`; Claude Code's voice reads `source` and `face` there.

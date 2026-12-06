@@ -15,7 +15,7 @@
 |---|---|---|
 | Q1 | Where do the heads come from? | **Portraits animated from a still** (2026-11-28, § 8.1): invented people drawn by an image generator, made to speak and turn by a portrait-animation model (LivePortrait) once, at build time; the app plays the result. Until then, ten **MakeHuman** heads (2026-11-26): never better than a game character, they were dropped. |
 | Q2 | How many faces? | **Two for now**, Nova and Iris (2026-11-28), from a sheet of twenty invented people (ten women, ten men): more can be made the same way, each a few MB. It was **10** MakeHuman heads, 5 men and 5 women. |
-| Q3 | Which window? | **Two modes**: floating (the default) and classic (§ 9.1). There were three at first; the one transparent among the other windows went on 2026-11-26: on the first try, the face slipped behind Claude at the first click. |
+| Q3 | Which window? | **Two modes**: floating and classic, the default since 2026-12-06 (§ 9.1). There were three at first; the one transparent among the other windows went on 2026-11-26: on the first try, the face slipped behind Claude at the first click. |
 | Q4 | Which repository? | **Public, under the MIT licence**: a gift. Visage joins **`macos-utils`** (public, MIT), in `data/sources/visage/` (§ 10.1). |
 | Q5 | A browser mode? | **No**: the official app only. |
 | Q6 | Which identity? | **C4 "Poussière"** (dust): a face of dots that comes apart into dust, in ember light. Charter in `docs/charter.md`, files in `brand/`. |
@@ -585,7 +585,7 @@ is 60 frames a second (120 on a ProMotion display) while it speaks, 30 at rest.
 ### 8.3 The realism gauge
 
 A "Realism" slider in the settings, under the grid of faces: from 0 %, the hologram, to 100 %, the
-photograph. 80 % at first launch.
+photograph. 40 % at first launch (80 % until 2026-12-06).
 
 - **The hologram**: points of light, laid and lit as the 3D heads' were. The first portraits' points filled
   the face evenly, then a line drawing showed it flat, then points lit by the relief on a grid flat on the
@@ -704,12 +704,16 @@ time).
 
 | Mode | The window | What for |
 |---|---|---|
-| **Floating** (the default) | No frame, invisible background and shadow: only the head floats, above every window, on every desktop and above full-screen apps. It is moved by dragging the head. | The hologram effect, always in sight. |
-| **Classic** | A normal window with a title bar and a dark background. | Screen sharing, video recording, a "showcase". |
+| **Floating** | No frame, invisible background and shadow: only the head floats, above every window, on every desktop and above full-screen apps. It is moved by dragging the head. | The hologram effect, always in sight. |
+| **Classic** (the default) | A normal window with a title bar and a dark background. | Screen sharing, video recording, a "showcase". |
 
 A third mode, transparent among the other windows, was removed on 2026-11-26: the face went behind Claude
 as soon as Claude was clicked. A setting saved with it reads as "floating". The mode changes live, from the
 menu bar or the settings.
+
+**The first launch** (2026-12-06): the first face, Nova, in a classic window over the blue rain (§ 9.4), at 40 %
+realism, twice the default size (840 × 1040 points), without its bust. A face never grows larger than its screen:
+on a 13-inch laptop, 956 points high, it shrinks to fit, its proportions kept, and stays on it.
 
 ### 9.2 Menu bar and settings
 
@@ -751,7 +755,7 @@ menu bar or the settings.
   lights blurred by distance that barely twinkle, a fine rain), *Amber haze* (a city drowned in a warm dust),
   *Blue rain* (cold, a heavier rain), *Pink neon* (magenta and cyan signs blurred by the night), *Towers* (the
   windows of far buildings, lit here and there) and *Studio* (a dark warm grey, a soft light from below). All
-  darken towards the screen's corners. The first version, a single night, was saved as a yes or no: yes
+  darken towards the screen's corners. A new face has the blue rain behind it (2026-12-06; none before). The first version, a single night, was saved as a yes or no: yes
   reads as the neon night.
 - **One night for two faces**: it is drawn in the screen's coordinates, not the window's. Two faces side by
   side, each on half the screen (Rectangle's shortcuts, or by hand), share one continuous night.

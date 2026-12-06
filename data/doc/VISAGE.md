@@ -270,9 +270,9 @@ opens with a right click on the face.
 | Card | Setting | What it does |
 | --- | --- | --- |
 | **Face** | the grid | the faces, and the logo's point head |
-| | **Bust** | for a face that has one (Nova, Iris, Vega, Lyra, Aurora, Maia, Luna, Stella, Celeste, Elara): the face with its upper body, leaning on her hand (another pose a minute an hour), a gesture now and then in the silences, in a landscape window |
-| | **Realism** | from a hologram of light points (0 %) to the photograph (100 %) |
-| | **Face size** | 50 to 200 % of the default window |
+| | **Bust** | for a face that has one (Nova, Iris, Vega, Lyra, Aurora, Maia, Luna, Stella, Celeste, Elara): the face with its upper body, leaning on her hand (another pose a minute an hour), a gesture now and then in the silences, in a landscape window; off at first |
+| | **Realism** | from a hologram of light points (0 %) to the photograph (100 %); 40 % at first |
+| | **Face size** | 50 to 200 % of the default window; 200 % at first, never larger than the screen |
 | **Hologram** | colour | Ember (the default), Azure, Mint, Rose or Ivory |
 | | **Halo**, **Scanlines** | the glow around the light; the fine lines and the band that sweeps down the face |
 | | **Plinth and beam**, **Flicker and glitches** | the projector under the face; the hologram's small accidents |
@@ -280,8 +280,9 @@ opens with a right click on the face.
 | | **Hear me through the microphone** | off by default. While your AI listens to you, Visage reads how loud your voice is, and nothing else. The face then nods at your pauses and thinks once your sentence ends |
 | | **Siri among the AIs** | off by default: shows Siri's card in *Connect my AI* (see *Or talk to Siri*) |
 | **Camera** | **Follow me with the camera** | off by default. The gaze rests on you and follows you, and the head turns a little as you move; smile, and it smiles back; wave, and it greets you |
-| **Window** | **Floating** | the default: transparent, above every window, on every desktop |
-| | **Classic** | a plain window with a title bar and a dark background, to share or record your screen |
+| **Window** | **Floating** | transparent, above every window, on every desktop |
+| | **Classic** | the default: a plain window with a title bar and a dark background, to share or record your screen |
+| | **A night behind the face** | a city night drawn behind the hologram, so its light shows on any desktop: Neon night, Amber haze, Blue rain (the default), Pink neon, Towers or Studio, or none |
 | **Sync** | **Delay** | 150 ms by default (80 to 300): how long the voice waits so the face can read ahead |
 | | **Anticipation** | 60 ms by default (0 to 120): how early the lips move before the sound |
 | | **Lip offset** | 0 by default (−100 to 300 ms): for Bluetooth headphones, which play the sound later |
