@@ -4,7 +4,7 @@
 
 <p align="center">
     <a href="https://opensource.org/licenses/MIT" target="_blank"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License"></a>
-    <a href="https://github.com/jul6art/macos-utils/releases/tag/visage-v0.2.0"><img src="https://img.shields.io/static/v1?label=version&message=v0.2.0&color=orange" alt="Version"></a>
+    <a href="https://github.com/jul6art/macos-utils/releases/tag/visage-v1.0.0"><img src="https://img.shields.io/static/v1?label=version&message=v1.0.0&color=orange" alt="Version"></a>
 </p>
 
 MACOS-UTILS
@@ -123,28 +123,30 @@ sh data/sources/visage/check.sh
 ### Option B — a release
 
 The [Releases](https://github.com/jul6art/macos-utils/releases) page has
-`Visage-<version>.zip`: one universal archive, for Apple silicon and Intel.
+`Visage-<version>.dmg`, a disk image, and `Visage-<version>.zip`: the same
+universal app, for Apple silicon and Intel.
 
-1. Download it and its `.sha256`, then check it:
+1. Download the disk image and its `.sha256`, then check it:
 
    ```shell
-   shasum -a 256 -c Visage-0.2.0.zip.sha256
+   shasum -a 256 -c Visage-1.0.0.dmg.sha256
    ```
 
-2. Unzip it, and move **Visage** to **Applications**.
+2. Open it, and drag **Visage** onto **Applications**.
 3. Open it. macOS refuses: the app is signed ad hoc, not notarized by Apple,
    so Gatekeeper cannot vouch for it. Click **Done**.
 4. Open **System Settings** → **Privacy & Security**, scroll down to the
    message about Visage, click **Open Anyway**, and confirm. macOS remembers
    it: the next launches open normally.
 
-The archive is built from the release's tag by
-[data/sources/release.sh](/data/sources/release.sh), and the build is reproducible:
+Both are built from the release's tag by
+[data/sources/release.sh](/data/sources/release.sh), and the zip is reproducible:
 with the same Command Line Tools, building the tag yourself gives the same
-archive, byte for byte, and the same checksum.
+archive, byte for byte, and the same checksum. The disk image holds the same
+app, but keeps its own dates: it cannot be compared byte for byte.
 
 ```shell
-git checkout visage-v0.2.0
+git checkout visage-v1.0.0
 sh data/sources/release.sh visage    # prints the SHA-256 to compare
 ```
 
