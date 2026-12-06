@@ -25,8 +25,8 @@ mkdir -p "${OUT}";
 # English, and the settings of a first launch. Given on the command line, they win over the saved ones
 # for this run only: nothing is written to the preferences.
 visage() {
-	"${APP}" "$@" -AppleLanguages '(en)' -AppleLocale en_US -face nova -realism 0.8 -faceScale 1 \
-		-windowMode floating -holoColour braise -halo 1 -scanlines 1 -projector YES -glitches YES \
+	"${APP}" "$@" -AppleLanguages '(en)' -AppleLocale en_US -face nova -realism 0.4 -faceScale 2 \
+		-windowMode classic -holoColour braise -halo 1 -scanlines 1 -projector YES -glitches YES \
 		-camera NO -microphone NO -siri NO -faces '()';
 }
 
@@ -56,6 +56,15 @@ ffmpeg -loglevel error -i "${WORK}/speaking.mov" -vf "fps=15,scale=360:-1:flags=
 img2webp -loop 0 -lossy -q 70 -m 6 -d 67 $(find "${WORK}/frames" -name '*.png' | sort) \
 	-o "${OUT}/speaking.webp" >/dev/null;
 
+echo "==> The realism gauge: the hologram, the first launch's 40 %, the photograph";
+# Over the first launch's blue rain, at rest once the sentence ends: the same face, the gauge alone changes.
+say -v "${VOICE}" -o "${WORK}/rest.aiff" "Hello, I am Nova. [[slnc 1500]]";
+for realism in 0 40 100; do
+	visage --render "${WORK}/rest.aiff" "${WORK}/realism-${realism}.mov" --face nova --realism "${realism}" \
+		--backdrop 3 --mute >/dev/null;
+	ffmpeg -loglevel error -sseof -0.4 -i "${WORK}/realism-${realism}.mov" -frames:v 1 "${WORK}/realism-${realism}.png";
+	cwebp -quiet -q 82 -resize 480 0 "${WORK}/realism-${realism}.png" -o "${OUT}/realism-${realism}.webp";
+done;
 echo "==> Nova's bust";
 # Three sentences, leaning on her hand, the pose at rest; then a silence, and a gesture in it.
 say -v "${VOICE}" -o "${WORK}/bust.aiff" "Hello, I am Nova. [[slnc 700]] Now I have a body too. [[slnc 700]] \

@@ -31,6 +31,17 @@ that app plays, and nothing leaves your Mac.
     <img src="/data/doc/images/visage/speaking.webp" alt="A Visage face speaking, from hologram to real" width="360">
 </p>
 
+From a hologram of light points to the photograph, one setting away: *Realism*,
+here at 0 %, at 40 % (the first launch's) and at 100 %.
+
+<table align="center">
+    <tr>
+        <td align="center"><img src="/data/doc/images/visage/realism-0.webp" alt="Nova at 0 % realism: a hologram of light points over the blue rain" width="240"><br>0 %: the hologram</td>
+        <td align="center"><img src="/data/doc/images/visage/realism-40.webp" alt="Nova at 40 % realism, the first launch's, over the blue rain" width="240"><br>40 %: the first launch</td>
+        <td align="center"><img src="/data/doc/images/visage/realism-100.webp" alt="Nova at 100 % realism: the photograph, over the blue rain" width="240"><br>100 %: the photograph</td>
+    </tr>
+</table>
+
 Requirements
 ------------
 
