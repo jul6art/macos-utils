@@ -37,7 +37,8 @@ Source or ready-made
 The source is the reference: each doc explains how to build its utility with the
 Command Line Tools alone. The three apps also have a **ready-made build** on the
 [Releases](https://github.com/jul6art/macos-utils/releases) page, one universal
-archive each, for Apple silicon and Intel:
+archive each, for Apple silicon and Intel, and from Visage 1.0.0 on, the same app
+in a disk image to drag into Applications:
 
 | App | Ready-made | From source |
 | --- | --- | --- |
@@ -49,9 +50,10 @@ The ready-made builds are made from the same source, signed ad hoc and **not
 notarized**: macOS blocks each one the first time you open it. Allow it once in
 System Settings → Privacy & Security → **Open Anyway**.
 
-Each archive is **reproducible**. Check out its tag and run
+Each zip is **reproducible**. Check out its tag and run
 `sh data/sources/release.sh <app>`: with the same Command Line Tools, you get the
-same archive, byte for byte, and the checksum published next to it.
+same archive, byte for byte, and the checksum published next to it. The disk
+image holds the same app, but keeps its own dates.
 
 Utilities
 ---------
