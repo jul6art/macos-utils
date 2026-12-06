@@ -13,7 +13,8 @@
 # comes from (delete a still or a clip to draw it again). A still takes about 18 minutes, a pose's portrait a few,
 # a clip about 6.
 #
-# Needs, besides make.sh's (its header), in ${VISAGE_LAB:-~/.cache/visage-lab}, deletable once the bust is made:
+# Needs, besides make.sh's (its header), in ${VISAGE_LAB:-~/.cache/visage-lab}, only to draw a still or film a clip:
+# deletable once the bust is made (its poses can still be made again from their stills, a clip's face laid again).
 #   body-venv/   Python 3.12 with mflux 0.24 (github.com/mflux-community/mflux, MIT): Qwen-Image-Edit on MLX
 #                and mlx-video (github.com/Blaizzy/mlx-video, MIT): Wan2.2 on MLX
 #   hf/          a Hugging Face cache holding Qwen/Qwen-Image-Edit-2511 (Apache-2.0), about 55 GB, run 4-bit, and
@@ -36,8 +37,8 @@ WORK="${DIR}/../../build/busts/${ID}";
 OUT="${DIR}/../../Resources/Faces/${ID}/bust";
 export PYTORCH_ENABLE_MPS_FALLBACK=1;
 
-for need in "${RECIPE}/poses.txt" "${PORTRAIT}" "${PY}" "${BODY}/mflux-generate-qwen-edit" \
-	"${LAB}/code/inference.py" "${LAB}/esrgan/RealESRGAN_x4plus.pth" "${LAB}/depth/depth_anything_v2_vits.pth"; do
+for need in "${RECIPE}/poses.txt" "${PORTRAIT}" "${PY}" "${LAB}/code/inference.py" \
+	"${LAB}/esrgan/RealESRGAN_x4plus.pth" "${LAB}/depth/depth_anything_v2_vits.pth"; do
 	[ -e "${need}" ] || { echo "Missing: ${need} (see this script's header)"; exit 1; };
 done;
 mkdir -p "${WORK}/stills" "${WORK}/clips" "${WORK}/bin" "${OUT}/gestures";
@@ -48,6 +49,8 @@ swiftc -O "${DIR}/landmarks.swift" -o "${WORK}/bin/landmarks" 2>/dev/null;
 still() {
 	local still="${WORK}/stills/${1}.png";
 	[ -f "${still}" ] && return;
+	[ -e "${BODY}/mflux-generate-qwen-edit" ] \
+		|| { echo "Missing: ${BODY}/mflux-generate-qwen-edit (see this script's header)"; exit 1; };
 	echo "==> Drawing ${1} (Qwen-Image-Edit)";
 	HF_HOME="${LAB}/hf" HF_HUB_OFFLINE=1 "${BODY}/mflux-generate-qwen-edit" --model qwen-image-edit-2511 --quantize 4 \
 		--image-paths "${PORTRAIT}" --prompt "$(cat "${RECIPE}/person.txt") ${2}" \
@@ -56,10 +59,10 @@ still() {
 		|| { echo "The still failed: ${WORK}/stills/${1}.log"; exit 1; };
 }
 
-# pose <pose> <draw> <lips>: the still, its lips shut if asked, made a portrait framed whole.
+# pose <pose> <lips>: the still, its lips shut if asked, made a portrait framed whole.
 pose() {
 	local still="${WORK}/stills/${1}.png" work="${WORK}/${1}" out="${OUT}/${1}";
-	if [ "${3}" = "shut" ]; then
+	if [ "${2}" = "shut" ]; then
 		if [ ! "${WORK}/stills/${1}-shut.png" -nt "${still}" ]; then
 			"${PY}" "${DIR}/closelips.py" "${LAB}/code" "${still}" "${WORK}/stills/${1}-shut.png" 2>&1 \
 				| grep -E "^CLOSED|Error|Traceback";
@@ -67,12 +70,12 @@ pose() {
 		still="${WORK}/stills/${1}-shut.png";
 	fi;
 	[ "${out}/portrait.json" -nt "${still}" ] && return;
-	echo "==> Animating ${1} (LivePortrait, the mouths drawn × ${2})";
+	echo "==> Animating ${1} (LivePortrait)";
 	mkdir -p "${work}/expr4";
 	cp "${still}" "${work}/source.png";
 	"${WORK}/bin/mask" "${work}/source.png" "${work}/matte.png";
 	"${WORK}/bin/landmarks" "${work}/source.png" > "${work}/landmarks.json";
-	(cd "${LAB}/code" && VISAGE_DRAW="${2}" "${PY}" "${DIR}/portrait_lib.py" "${LAB}/code" "${work}/source.png" \
+	(cd "${LAB}/code" && "${PY}" "${DIR}/portrait_lib.py" "${LAB}/code" "${work}/source.png" \
 		"${work}" 2>&1 | grep -E "^LIBRARY|Error|Traceback");
 	"${PY}" "${DIR}/enlarge.py" "${LAB}/esrgan/RealESRGAN_x4plus.pth" "${work}/expr/" "${work}/expr4/" 4 2>&1 \
 		| grep -E "^ENLARGED|Error";
@@ -86,9 +89,12 @@ json.dump(d, open(p, "w"), indent=1)' "${out}/portrait.json";
 }
 
 # clip <gesture> <pose> <words>: two seconds of the pose's still moving, by the video model (768 × 640, 24 a second).
+# Filmed again only when the person is drawn anew: lips shut afterwards change nothing the clip shows, the pose's own
+# face being laid over it (gesture).
 clip() {
 	local clip="${WORK}/clips/${1}.mp4" still="${WORK}/${2}/source.png";
-	[ "${clip}" -nt "${still}" ] && return;
+	[ "${clip}" -nt "${WORK}/stills/${2}.png" ] && return;
+	[ -e "${BODY}/python" ] || { echo "Missing: ${BODY}/python (see this script's header)"; exit 1; };
 	echo "==> Filming ${1}, from ${2} (Wan2.2)";
 	# Its text encoder's tokenizer is looked for under google/umt5-xxl, from where it runs.
 	mkdir -p "${LAB}/wan-run";
@@ -101,18 +107,18 @@ clip() {
 
 # gesture <gesture> <pose>: the clip made a gesture, against its pose's still.
 gesture() {
-	local clip="${WORK}/clips/${1}.mp4";
-	[ "${OUT}/gestures/${1}.json" -nt "${clip}" ] && return;
+	local clip="${WORK}/clips/${1}.mp4" json="${OUT}/gestures/${1}.json";
+	[ "${json}" -nt "${clip}" ] && [ "${json}" -nt "${WORK}/${2}/source.png" ] && return;
 	echo "==> Laying the face on ${1}";
 	"${PY}" "${DIR}/gesture.py" "${LAB}/code" "${WORK}/bin/mask" "${2}" "${WORK}/${2}/source.png" "${clip}" \
 		"${OUT}/gestures" "${1}" < /dev/null 2>&1 | grep -E "^GESTURE|Error|Traceback";
 }
 
 POSES="";
-while read -r pose draw lips words; do
+while read -r pose lips words; do
 	case "${pose}" in "#"*|"") continue;; esac;
 	still "${pose}" "${words}";
-	pose "${pose}" "${draw}" "${lips}";
+	pose "${pose}" "${lips}";
 	POSES="${POSES} ${pose}";
 done < "${RECIPE}/poses.txt";
 [ "${STAGE}" = "poses" ] && { echo "==> ${WORK}/stills"; exit 0; };

@@ -622,10 +622,17 @@ lists the poses, the first one at rest. The models live in `~/.cache/visage-lab`
   (2026-11-29); from the waist up, as the photograph that inspired the bust, it keeps her.
 - **Closed lips.** The editor keeps a smile's teeth even when asked for closed lips, and a portrait speaks from
   its mouth at rest: `closelips.py` shuts them by LivePortrait's own lip retargeting, nothing else of the picture
-  moving (`shut` in `poses.txt`).
+  moving (`shut` in `poses.txt`). The pose leaning on her hand was drawn with its lips apart, as its words ask: the
+  rules shut a mouth by bringing it back to rest, and in a bust the mouth never closed while she spoke (2026-11-30).
+  Every bust's is shut since 2026-12-06, and Vega's over her shoulder: at rest, leaning on the hand, the inner lips'
+  gap over the mouth's width now stands at 0.02 to 0.04 (a portrait's: 0.03), where it reached 0.12.
 - **The mouth at a bust's scale.** A face leaning on its hand (about 43°) is measured upright (§ 8.1, the inside),
-  and its key mouths opened half as wide as a portrait's: they are laid 1.8 times further (`VISAGE_DRAW`, the
-  second column of `poses.txt`).
+  and its key mouths are laid as a portrait's. Laid 1.8 times further (2026-11-29 to 2026-12-06), they made up for
+  the learnt lips, which opened little (§ 6.3); with the rules, they opened twice as wide as a portrait's, the teeth
+  bared ("the mouth is much worse in a bust than in a portrait", 2026-12-06). The inner lips' gap over the mouth's
+  width, over Nova's 32 keys: 0.146 on her portrait, 0.275 leaning on her hand laid 1.8 times further. Laid as a
+  portrait's and their lips shut at rest, the ten busts leaning on their hand open as a portrait does: 0.13 to 0.16
+  over their keys, 0.40 to 0.44 at the widest (Nova's portrait: 0.146 and 0.427).
 - **The frame.** A pose's `portrait.json` says its `frame`: the window frames the whole picture, as large as it
   can, centred both ways, rather than the head (§ 8.1, the frame); its edges fade out as a portrait's do.
 
@@ -651,6 +658,10 @@ shoulder lifted: each pose has its own.
   no alpha.
 - `<name>.json` holds the pose, the rate, the frames one way, each frame's face (the affine from its 0…1 to the
   still's) and the oval; `<name>.bin`, the flows; `<name>.mp4`, the movie (about 1.2 MB a gesture).
+- **Made again.** A clip is filmed again only when its pose's person is drawn anew: lips shut afterwards change
+  nothing it shows, the pose's face being laid over it. Its face is laid again whenever its pose is made again.
+  Without the image and video models (deleted on 2026-12-06), `bust.sh` still makes a bust's poses and lays its
+  gestures' faces again; only a new still or a new clip needs them.
 
 **How a gesture is drawn** (`Gesture`, `GesturePlayer`): its movie is decoded in order, onto the GPU, as its frames
 come (`AVAssetReader`, a Metal texture over each picture), never held whole: a hundred frames would take 190 MB. The

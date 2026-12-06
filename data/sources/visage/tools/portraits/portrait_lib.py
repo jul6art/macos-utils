@@ -5,9 +5,7 @@ portrait (make.sh). Writes, for the source (already enlarged):
                     editor's slider makes it: the corners up, the teeth just showing)
   pose/<name>.png   the whole portrait turned (closed mouth), one per pose of the grid: their flows give the poses
   crop.json         the crop's affine to the source, the paste mask's file, the grids, the eye ratio
-Given expressions' names, it makes those alone (a face made before they were added).
-VISAGE_DRAW (1 by default) lays the key mouths that many times further: a bust's face leaning on its hand opened
-half as wide as a portrait's (spec, § 8.4)."""
+Given expressions' names, it makes those alone (a face made before they were added)."""
 import json, os, sys, time
 CODE, SRC, WORK = sys.argv[1:4]; ONLY = sys.argv[4:]
 MOUTHS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mouths.npz")
@@ -37,7 +35,6 @@ eye0 = float(calc_eye_close_ratio(lmk[None]).mean()); lip0 = float(calc_lip_clos
 # portrait's lips only.
 KEYS = np.load(MOUTHS)
 LIPS = [6, 12, 14, 17, 19, 20]
-DRAW = float(os.environ.get("VISAGE_DRAW", "1"))
 def key(j): return f"k{j:02d}"
 
 # LivePortrait's smile, as its editor's slider moves the keypoints (src/gradio_pipeline.py, update_delta_new_smile).
@@ -49,7 +46,7 @@ def render(yaw=0.0, pitch=0.0, mouth=None, eye=None, smile=0.0):
     R_d = get_rotation_matrix(x_info["pitch"] + pitch, x_info["yaw"] + yaw, x_info["roll"])
     exp = x_info["exp"].clone()
     if mouth is not None:
-        exp[0, LIPS, :] += DRAW * torch.from_numpy(KEYS["lips"][mouth].reshape(6, 3)).to(exp.device, exp.dtype)
+        exp[0, LIPS, :] += torch.from_numpy(KEYS["lips"][mouth].reshape(6, 3)).to(exp.device, exp.dtype)
     for (point, axis), step in SMILE.items():
         exp[0, point, axis] += smile * step
     x_d = x_info["scale"] * (x_info["kp"] @ R_d + exp) + x_info["t"]

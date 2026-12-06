@@ -1,7 +1,7 @@
-# <pose> <draw> <lips> <what she does>: the bust's poses, the first one at rest (bust.sh). <draw>: how much further the
-# key mouths are laid (portrait_lib.py's VISAGE_DRAW); <lips>: "shut" when the editor kept a smile's teeth.
-cheek 1.8 kept She leans forward on one elbow, her chin resting softly on the back of her hand, her head slightly tilted, looking straight into the camera with a soft, dreamy expression and slightly parted lips.
-wave 1 shut She faces the camera and raises one hand beside her face in a friendly little wave, with a warm, closed-mouth smile, her lips together.
-think 1 kept She looks slightly upward, thoughtful, one finger resting lightly on her chin, a faint smile.
-explain 1 shut She faces the camera, one hand raised to the side at shoulder height with an open palm as if explaining something, a friendly expression and a gentle closed-mouth smile, her lips together.
-shoulder 1 kept She is turned three-quarters away and looks back at the camera over her shoulder, with a soft smile.
+# <pose> <lips> <what she does>: the bust's poses, the first one at rest (bust.sh). <lips>: "shut" when the editor
+# drew the lips apart, or kept a smile's teeth: a pose speaks from its mouth at rest, which must be closed.
+cheek shut She leans forward on one elbow, her chin resting softly on the back of her hand, her head slightly tilted, looking straight into the camera with a soft, dreamy expression and slightly parted lips.
+wave shut She faces the camera and raises one hand beside her face in a friendly little wave, with a warm, closed-mouth smile, her lips together.
+think kept She looks slightly upward, thoughtful, one finger resting lightly on her chin, a faint smile.
+explain shut She faces the camera, one hand raised to the side at shoulder height with an open palm as if explaining something, a friendly expression and a gentle closed-mouth smile, her lips together.
+shoulder shut She is turned three-quarters away and looks back at the camera over her shoulder, with a soft smile.
