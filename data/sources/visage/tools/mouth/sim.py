@@ -1,5 +1,5 @@
-"""sim.py: the mouth the formant rules gave the portraits until 2026-11-29, replayed from the voice analysis
-(`Visage --analyse`): FaceAnimator's jaw and lips, then the portrait's damping. eval.py's yardstick."""
+"""sim.py: the opening the formant rules give the portraits (spec, § 7.1), replayed from the voice analysis
+(`Visage --analyse`): FaceAnimator's jaw and lips, then the portrait's damping. What eval.py measures."""
 import math, numpy as np
 FPS = 60; DT = 1 / FPS
 def targets(f):

@@ -57,19 +57,6 @@ struct FaceAnimatorTests {
         #expect(shut[.jawOpen] < open[.jawOpen] * 0.35)
     }
 
-    @Test("a portrait's lips follow the network's as they come, and go back to rest in silence")
-    func learntLips() {
-        let animator = FaceAnimator(seed: 4)
-        let read: [Float] = [-2, 0.5, -0.3, 0.2, 0.1, -0.1]
-        let speaking = animator.update(
-            dt: frameTime, voice: voice(.vowel, openness: 0.8), moment: .speaking, lips: read)
-        #expect(speaking.mouth == SIMD8(-2, 0.5, -0.3, 0.2, 0.1, -0.1, 0, 0))
-        // 200 ms of silence: back to rest at a 60 ms pace, whatever the network still reads.
-        var pose = speaking
-        for _ in 0..<12 { pose = animator.update(dt: frameTime, voice: voice(.silence), moment: .waiting, lips: read) }
-        #expect(abs(pose.mouth[0]) < 0.1)
-    }
-
     @Test("f rolls the lower lip, ch pushes the lips forward")
     func fricatives() {
         #expect(hold(voice(.fricativeF), seconds: 0.2, on: FaceAnimator(seed: 4))[.mouthRollLower] > 0.5)

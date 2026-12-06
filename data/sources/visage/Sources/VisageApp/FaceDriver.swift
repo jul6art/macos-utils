@@ -65,9 +65,6 @@ final class FaceDriver: NSObject, MTKViewDelegate {
         }
 
         var frame: VoiceFrame?
-        // The learnt lips, of the instant heard: the network learnt when lips move, ahead of their sound. Only the
-        // portrait's damping is made up for (`voiceLead`), when the analysis has them that far.
-        var lips: [Float]?
         if let capture, face.connection.state == .connected {
             // The instant this frame will be on screen, and the sound heard then.
             let displayed =
@@ -78,21 +75,6 @@ final class FaceDriver: NSObject, MTKViewDelegate {
                 let ahead = heard + lead * capture.sampleRate
                 // Never past the analysis: a sound passed through (Siri) gives it no lead to read ahead in.
                 frame = voice.frame(atHop: min(Int(ahead) / voice.hopFrames, voice.latestHop))
-                let damped = heard + renderer.model.voiceLead * capture.sampleRate
-                for instant in [damped, heard] {
-                    if let mouth = voice.frame(atHop: Int(instant) / voice.hopFrames)?.mouth, !mouth.isEmpty {
-                        lips = mouth
-                        break
-                    }
-                }
-                // A sound heard as it is captured (Siri's, a voice mode's) gives the network no 100 ms to hear past
-                // it: the lips heard up to the instant (`LipReader.now`), never past the analysis.
-                if lips == nil,
-                    let mouth = voice.frame(atHop: min(Int(damped) / voice.hopFrames, voice.latestHop))?.mouthNow,
-                    !mouth.isEmpty
-                {
-                    lips = mouth
-                }
             }
         }
         let heard = preview || !model.microphone ? nil : model.microphoneLevel.personVoiced
@@ -110,7 +92,7 @@ final class FaceDriver: NSObject, MTKViewDelegate {
             animator.greet()
         }
         viewer += ((seen ?? .zero) - viewer) * Float(min(1, dt / 0.25))
-        let pose = animator.update(dt: dt, voice: frame, moment: moment, heard: heard, lips: lips)
+        let pose = animator.update(dt: dt, voice: frame, moment: moment, heard: heard)
         // Full rate while it speaks, half otherwise (spec, § 7.2: economy).
         view.preferredFramesPerSecond = moment == .speaking ? 60 : 30
 

@@ -16,8 +16,8 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
         public let size: [Int]
         /// Where the expressions' images lie on the portrait: x, y (from the top left), width, height, pixels.
         public let patch: [Int]
-        /// The key mouths (`k00`, `k01`…, the first expressions): where each stands among the speaking mouth's main
-        /// modes (tools/mouth), as `LipReader` gives a voice's lips. `k00`, all zero, is the face at rest.
+        /// The key mouths (`k00`, `k01`…, the first expressions): where each stands among the main modes of real
+        /// speakers' lips (tools/mouth). `k00`, all zero, is the face at rest.
         public let keys: [[Float]]
         /// The poses of the flows, in degrees, as the model that made them counts them: yaw positive turns the
         /// face to the portrait's left, pitch positive bows it.
@@ -199,6 +199,42 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
 
     // MARK: - From the pose to the library
 
+    /// How open the mouth is, 0 to 1, from FaceAnimator's jaw: at rest it barely parts (0.04 to 0.08), speaking
+    /// it goes up to about 0.7.
+    public static func openness(_ pose: FacePose) -> Float {
+        min(max((pose[.jawOpen] - 0.09) / 0.6, 0), 1)
+    }
+
+    /// How round the lips are, 0 to 1: the funnel of the rounded vowels (o, ou), 0.7 at most.
+    public static func roundness(_ pose: FacePose) -> Float {
+        min(max(pose[.mouthFunnel] / 0.6, 0), 1)
+    }
+
+    /// The four vowels a speaking mouth is mixed from, "a", "i", "ou" and "o", measured on real faces
+    /// (tools/portraits/visemes.py), where they stand among the key mouths' modes (tools/mouth/vowels.py).
+    static let vowels: (a: SIMD8<Float>, i: SIMD8<Float>, ou: SIMD8<Float>, o: SIMD8<Float>) = (
+        SIMD8(-2.8481, 0.8041, -0.1845, -0.5118, 0.1817, -0.1224, 0, 0),
+        SIMD8(0.0821, 1.1628, -0.6086, -0.1345, 0.8952, -0.1916, 0, 0),
+        SIMD8(-0.8495, -1.4848, -1.3603, 0.0613, -0.6219, 0.2584, 0, 0),
+        SIMD8(-2.7999, -0.9455, -0.3839, -0.0903, -0.4257, 0.2408, 0, 0)
+    )
+
+    /// The lips for `pose`, among the key mouths (spec, § 8.1): the animator's jaw and funnel, as openness and
+    /// roundness, mixed from the four vowels. Unrounded, from closed to "a", a little "i" in its width; rounded,
+    /// always a small "o" at least (a rounded vowel barely opens the jaw: as "ou" alone, the lips hardly showed it),
+    /// up to a full one, the lips pushed out the more the less it opens. The network that read the lips from the
+    /// voice (2026-11-29) moved less, and less in time: on a synthetic voice, its mouth hardly closed while it
+    /// spoke (2026-12-06).
+    public static func mouth(_ pose: FacePose) -> SIMD8<Float> {
+        let open = openness(pose)
+        let round = roundness(pose)
+        let rounded = min(1, 0.4 + 1.2 * open)
+        let a = (1 - round) * open * vowels.a
+        let i = 0.3 * (1 - round) * min(1, open * 3) * vowels.i
+        let ou = 1.3 * round * (1 - rounded) * vowels.ou
+        return a + i + ou + round * rounded * vowels.o
+    }
+
     /// How much the face smiles, 0 to 1, beyond its rest (the portrait's own face, which a resting smile of 0.4
     /// stands for): fully, as it answers a person's smile (`FaceAnimator.answeringSmile`).
     public static func smile(_ pose: FacePose) -> Float {
@@ -257,20 +293,19 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
         return picks
     }
 
-    /// The lips as they show: the network's (`state`), shut over on "p", "b" and "m" as the analysis hears them
-    /// (the animator's `mouthClose`; spec, § 7.1, point 4). The network shuts them as the people it learnt from
-    /// did, but a synthetic voice's closures fall silent as no room ever does: it left them open there
-    /// (2026-11-29), where the analysis still hears the closure. Lips are light: the damping does not hold them.
+    /// The lips as they show: the jaw's (`state`, damped), shut over on "p", "b" and "m" as the analysis hears them
+    /// (the animator's `mouthClose`; spec, § 7.1, point 4). The lips are light: the jaw's damping does not hold
+    /// them back.
     public static func lips(_ state: SIMD8<Float>, pose: FacePose) -> SIMD8<Float> {
         state * (1 - min(max(pose[.mouthClose], 0), 1))
     }
 
     /// What the library shows for `pose`, its head turned towards `viewer`; its lips as given (damped by
-    /// `damp`), or the pose's own, shut over on "p", "b" and "m" (`lips`).
+    /// `damp`), or the pose's own (`mouth`), shut over on "p", "b" and "m" (`lips`).
     public static func frame(
         _ index: Index, pose: FacePose, viewer: SIMD2<Float>, mouth: SIMD8<Float>? = nil
     ) -> Frame {
-        let mouth = keyMouths(index, lips: lips(mouth ?? pose.mouth, pose: pose))
+        let mouth = keyMouths(index, lips: lips(mouth ?? Self.mouth(pose), pose: pose))
         let (yaw, pitch) = angles(head: pose.head, viewer: viewer)
         let y = bracket(index.yaw, yaw)
         let p = bracket(index.pitch, pitch)

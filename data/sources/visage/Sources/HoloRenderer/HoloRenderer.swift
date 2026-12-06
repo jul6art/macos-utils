@@ -243,7 +243,7 @@ public final class HoloRenderer: @unchecked Sendable {
         light.colorAttachments[0].storeAction = .store
         if let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: light) {
             // The portraits first, the one fading out under the one coming in; a gesture, on the one coming in.
-            let mouth = dampedMouth(towards: pose.mouth, time: time)
+            let mouth = dampedMouth(towards: PortraitHead.mouth(pose), time: time)
             let portraits: [(PortraitHead?, Float, GestureFrame?)] = [
                 (fadingOut as? PortraitHead, weights.outgoing, nil),
                 (model as? PortraitHead, weights.incoming, gesture),

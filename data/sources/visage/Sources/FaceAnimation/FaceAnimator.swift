@@ -101,11 +101,7 @@ public final class FaceAnimator: @unchecked Sendable {
 
     /// `heard`: whether the person's voice is heard, with the microphone option (nil without): listening,
     /// the head nods at their pauses rather than now and then.
-    /// `lips`: the network's mouth at the very instant heard (`VoiceFrame.mouth`), nil without it: speaking, the
-    /// portraits' lips follow it, back to rest otherwise.
-    public func update(
-        dt: Double, voice: VoiceFrame?, moment: ConversationMoment, heard: Bool? = nil, lips: [Float]? = nil
-    ) -> FacePose {
+    public func update(dt: Double, voice: VoiceFrame?, moment: ConversationMoment, heard: Bool? = nil) -> FacePose {
         time += dt
         if let heard {
             if heard {
@@ -138,15 +134,6 @@ public final class FaceAnimator: @unchecked Sendable {
         blink(moment: moment)
         gaze(moment: moment, dt: dtf)
         head(moment: moment, dt: dtf)
-
-        // The learnt lips, as they come: the network's mouth already moves at a mouth's pace, and the portrait
-        // damps it (`PortraitHead.damp`); followed once more, it fell 45 ms behind the voice (2026-11-29). In
-        // silence, back to rest.
-        if speaking || moment == .speaking, let lips {
-            for index in 0..<8 { pose.mouth[index] = index < lips.count ? lips[index] : 0 }
-        } else {
-            pose.mouth *= Float(exp(-dt / 0.06))
-        }
 
         let loudness = speaking ? (voice?.loudness ?? 0) : 0
         glow.update(towards: speaking ? 0.65 + 0.35 * loudness : 0.6, dt: dtf)

@@ -37,7 +37,7 @@ the portraits: invented people, as real as a photograph.
 | **Nothing leaves the Mac** | Visage opens no network connection. It sees no credential, no token, no text: only the sound of the chosen app. Claude Code's voice, the helper its plugin runs, reads only the sentence Claude Code's hook hands it (§ 4.4). |
 | **You believe it** | The sync, the lips' anticipation and the face's life come before everything else (§ 7). |
 | **A real hologram** | An effect built in layers, not a plain blue filter (§ 8.2). |
-| **A gift** | Code under MIT in `macos-utils`; faces made from CC0 assets and two CC-BY hairstyles, then portraits of invented people (2026-11-28); lips learnt from the GRID corpus, CC BY 4.0 (2026-11-29). Everything Visage adds to the repository can be redistributed freely, with the credit the CC-BY works require (`data/doc/VISAGE.md`). |
+| **A gift** | Code under MIT in `macos-utils`; faces made from CC0 assets and two CC-BY hairstyles, then portraits of invented people (2026-11-28); key mouths taken from the GRID corpus, CC BY 4.0 (2026-11-29). Everything Visage adds to the repository can be redistributed freely, with the credit the CC-BY works require (`data/doc/VISAGE.md`). |
 | **Claude, ChatGPT, Claude Code** | One mechanism for all: Visage follows a sound, not an interface. Claude Code's sound is the Mac's voice, which its plugin has read its replies (§ 4.4). |
 
 ## 3. How it works
@@ -275,75 +275,36 @@ A multilingual phoneme recognition model (the wav2vec2 family), converted once t
 and run on the Neural Engine. It is a model file, not a code dependency. Its licence must allow
 redistribution in an MIT repository. The output stays the same (§ 7): the rest of the app does not change.
 
-### 6.3 The lips, learnt from people speaking (2026-11-29)
+### 6.3 The lips, learnt from people speaking (2026-11-29 to 2026-12-06: withdrawn)
 
-**Why.** The rules of § 6.1 read a vowel's opening and roundness, the closures and the fricatives: a mouth that
-opened and shut in time, but not as a person's does ("the sync is good, the mouth's movements are not
-realistic", 2026-11-29). On 50 sentences of a speaker Visage never heard (GRID's s20), the portrait's opening
-followed the real lips' with a correlation of 0.57.
+**What it was.** A small network read the lips from the voice (`LipReader`, 450,000 weights, 1.8 MB, with Accelerate):
+every 10 ms, where the mouth stood among the key mouths' modes (§ 8.1), learnt on four speakers of the GRID corpus
+(nearly three hours, CC BY 4.0); a second one, hearing nothing ahead, for a sound heard as it is captured (Siri's). On
+a speaker it never heard (GRID's s20), its opening followed the real lips' at 0.794, against 0.57 for the rules, and
+around "b" and "p" the lips shut on 89 %.
 
-**What.** A small network reads the lips from the voice (`LipReader`): four dilated convolutions, 160 channels,
-450,000 weights (1.8 MB, `Resources/Mouth`). Every 10 ms, it says where the mouth stands among the speaking
-mouth's six main modes, the space of the portraits' key mouths (§ 8.1). Each mouth hears 500 ms of the voice
-before it and 100 ms after: it comes 100 ms late, within the delay D (§ 3). It runs hop by hop in the analysis'
-thread, with Accelerate: a few matrix products, no model runtime, on every Mac, Intel included. On the same 50
-sentences: **0.794**, and on time. Around the "b" and "p" of 314 words of sentences it never heard, the lips
-shut (within 15 % of their range from their lowest) on **89 %**, against 42 % with the rules (299 words, three
-speakers) and 95 % for the real lips.
+**Why it went.** Measured on GRID, it won; watched on the voices Visage speaks with, it lost: movements "neither in
+time nor realistic", and in a bust a mouth that "never closes while she speaks" (2026-11-30). Side by side on the same
+synthetic voice (2026-12-05), it opened little and late, missed syllables, and left the lips parted through each
+sentence: a network that says where lips stand learns their average, and on a voice unlike its four speakers it
+hovered there. The rules' mouth, drawn by today's portraits (§ 8.1), opened on each syllable and shut between words:
+"the prototype suits me" (2026-12-05), the best of the three (the rules on the first portraits, the network, the rules
+on today's; 2026-12-06). The network, its two models (7 MB), its share of the analysis and its training scripts are
+gone; git keeps them (from `d691d1d`).
 
-**Learnt from.** The GRID corpus (34 speakers filmed reading short English sentences, CC BY 4.0): four speakers,
-3,470 sentences, nearly three hours (s11's alignments name other sentences: its silences are found in its sound,
-by the level's gate). On each frame, LivePortrait's own lip keypoints (§ 8.1), against the speaker's rest (the
-median of their silent frames): what the network says is what LivePortrait draws, but for the drawing's scale
-(§ 8.1). The spectrum is stretched or squeezed by up to 15 % (a longer or shorter vocal tract) and the level
-moved by ±4 dB, so that other voices sound like these. It never heard French: the sounds it hears are the same,
-but a French "u" was never shown to it.
-
-**In.** The log-mel spectrum: 80 bands from 50 Hz to 7.6 kHz, 25 ms windows every 10 ms, the power over the
-window's energy and the transform's length, which no sample rate changes (the system's voices at 44.1 and
-48 kHz: nine hops in ten within 6 % of the mouth's range of where they put it at 16 kHz); less the voice's
-level. The level is one known live: from −12 (in nats, a voice's usual level), it rises with the loud frames in
-0.2 s and falls in 3 s, a frame more than 6 below it (a silence) leaving it be. The training takes the same rule
-(`mouthlib.level`): the first network learnt a sentence's 95th percentile, which nothing live can know before
-the sentence ends. Settled, two voices 6 dB apart open the mouth alike; the analysis lives as long as the
-capture, so the level is learnt once. Never below a floor per band, the quietest GRID gets (its 1st percentile
-against the level): a synthetic voice falls as silent as no room ever is, a tenth of its sound below anything
-GRID has, and the network, which never heard such silences, left the mouth open in them (2026-11-29).
-
-**Out.** Each voice's mouth, recentred on the people's. The network reads how a mouth moves better than where it
-sits: it read some synthetic voices wide open throughout (a mean of −3.7 on the opening, against −1.3 for GRID's
-speakers as they speak). A voice's own mean mouth is followed over its spoken hops in 4 s and brought back onto
-theirs (`mouthlib.adapt`); the movements stay the network's. On five system voices, every mean lands at −1.3,
-and four of them shut the lips in 37 to 49 % of their sound's dips, against 0 to 12 % (2026-11-29).
-
-**Heard as it is captured.** Siri's sound always passes through, and an app's in a voice mode (§ 5): Visage hears
-it as it is captured, with no delay D to read 100 ms ahead in. The portraits' lips then stayed at rest ("their
-lips no longer move when Siri or Claude speaks", 2026-11-30). A second network, the same but hearing 600 ms of
-the past and nothing ahead (`lips-now`, trained with `VISAGE_LIPS_AHEAD=0`), gives each hop's mouth with the hop;
-the face takes it whenever the first's is not there yet, never past the analysis. On s20's 50 sentences:
-**0.738**, 10 ms behind the real lips (the first: 0.794, on time).
-
-**Checked** (`LipReaderTests`): on a probe sound written by `export.py` (`lips-probe.json`, `lips-now-probe.json`),
-the app's lips are the training code's within 10⁻⁵; the sample rates, the level and the recentring as above; a
-hop has the second network's lips as soon as it is read, the first's 100 ms later.
-
-**The chain**, outside the app, once (`tools/mouth`; the models and the data in `~/.cache/visage-lab`, the
-corpus deleted once the network is made):
+**What stays**: the key mouths, GRID's speakers' lips (§ 8.1), and their chain, outside the app (`tools/mouth`; the
+data in `~/.cache/visage-lab`):
 
 ```
 tools/mouth/
   extract-fast.py      for each GRID sentence, LivePortrait's motion frame by frame, and the sound (16 kHz)
   extract.py           the same, with the 203 landmarks (the inner lips), slower: a tenth of the sentences
-  eval-lips.py         the yardstick: a speaker kept apart (s20), 50 sentences, their lips' real opening
-  mouthlib.py          what the scripts share: the features, the voice's level, the network
-  train.py             the network, about two minutes on Apple's GPU; VISAGE_LIPS_AHEAD=0, the one hearing
-                       nothing ahead
-  eval.py              the rules (sim.py replays them from `Visage --analyse`) against the network, on the
-                       yardstick
   keys.py              the key mouths (§ 8.1), into tools/portraits/mouths.npz
-  export.py            Resources/Mouth: the weights, their head turned into the key mouths' coordinates, the
-                       level's rule (lips, or lips-now); and the tests' probe
+  vowels.py            the four vowels the portraits' mouth is mixed from, among the key mouths (§ 8.1)
   regen.sh             the faces' key mouths made again, their poses kept
+  eval-lips.py         the yardstick: a speaker kept apart (s20), 50 sentences, their lips' real opening
+  eval.py, sim.py      the rules' opening, replayed from `Visage --analyse`, against the yardstick
+  mouthlib.py          what the scripts share: the lips' keypoints, the voice's level, its quiet frames
 ```
 
 ## 7. Animation: what makes you believe it
@@ -356,8 +317,8 @@ the **gaze** (the eyes' rotation).
 1. **Anticipation**: the mouth's shape at time *t* comes from the analysis of *t* + 60 ms (adjustable). The
    lips form before the sound, never after.
 2. **Jaw and lips apart**: the jaw follows the energy and F1; the lips follow F2, F3, the fricatives and the
-   closures. These rules move the point head; a portrait's mouth is the lips the network reads (§ 6.3),
-   jaw and lips together, as people move them, which the rules still shut on "p", "b" and "m" (point 4).
+   closures. These rules move the point head and the portraits alike: a portrait's mouth mixes four vowels
+   from the jaw's openness and the lips' roundness (§ 8.1), and shuts on "p", "b" and "m" (point 4).
 3. **Smooth transitions**: a damped spring per channel, a fast attack and a slower release. No jump from
    one shape to the next.
 4. **Closures first**: on "b", "p" and "m", the lips' closure wins over the jaw for 40 to 80 ms. That is
@@ -463,6 +424,8 @@ tools/portraits/
   landmarks.swift      Vision's face landmarks: where the eyes are
   recolour.py          another hair colour, its light kept (optional)
   mouths.npz           the 32 key mouths, learnt from people speaking (tools/mouth/keys.py, § 6.3), committed
+  visemes.py           the four vowels "a", "i", "ou" and "o", measured once on LivePortrait's driving clips
+  visemes.npz          their lips, committed: the portraits' mouth is mixed from them (tools/mouth/vowels.py)
   portrait_lib.py      LivePortrait (MIT), on Apple's GPU: the face's expressions, frontal, in its 512 crop
                        (the 32 key mouths, laid on the lips' keypoints only; the lids half and wholly shut;
                        a smile, as LivePortrait's own editor makes one),
@@ -511,14 +474,14 @@ a free tool run at home is), Real-ESRGAN's x4plus weights (BSD-3), Depth Anythin
 - `portrait.json`: the grids, the key mouths' coordinates, the eyes' band, the head's box (hair to chin), the
   flows' sizes, the mouth's box, each expression's jaw, the face's own tilt.
 
-**How a frame is drawn** (`PortraitHead`, § 8.2): the lips the network reads (`FacePose.mouth`, § 6.3) pick
-the four nearest key mouths, each weighted by a Gaussian of its distance against the nearest's
-(`keyMouths`, 0.25 wide); the lids
-(`eyeBlink`) lay the half-shut, then the shut eyes over the eyes' band; the head's pose, turned towards the
-viewer as the 3D head was, picks the four flows around it. The expression is **warped** by the blended flow,
-never two poses laid over each other: laid over, they showed the eyes twice. The tilt turns the picture about
-the neck. The model counts its angles the other way round from Visage, on both axes: `PortraitHead.angles`
-converts them, and a test pins the signs.
+**How a frame is drawn** (`PortraitHead`, § 8.2): the lips of the rules (`PortraitHead.mouth`: the jaw's openness and
+the lips' roundness, mixed from the vowels "a", "i", "ou" and "o", each where it stands among the key mouths) pick the
+four nearest key mouths, each weighted by a Gaussian of its distance against the nearest's (`keyMouths`, 0.25 wide);
+the lids (`eyeBlink`) lay the half-shut, then the shut eyes over the eyes' band; the head's pose, turned towards the
+viewer as the 3D head was, picks the four flows around it. The expression is **warped** by the blended flow, never two
+poses laid over each other: laid over, they showed the eyes twice. The tilt turns the picture about the neck. The
+model counts its angles the other way round from Visage, on both axes: `PortraitHead.angles` converts them, and a test
+pins the signs.
 
 **One shape, never two mouths.** A frame mixes four expressions (and the lids' images), and a plain mix of
 their pictures showed two mouths at once whenever it went from one to the next: the mouth seemed to blink
@@ -540,15 +503,12 @@ pictures about the lips until the eyes lie level, finds the inside there, and tu
 teeth go down along the face (`tilt`), not the portrait. Under 10°, as every portrait made from a still (at most
 6°), the face is measured as it stands, and its layers are those it always had.
 
-**The mouth's pace.** Followed as is, the animator's mouth twitched on a photograph. The portrait's lips are
-damped as a jaw with its weight (`PortraitHead.damp`: critically, in about 25 ms, never beyond their target),
-their six coordinates alike; on "p", "b" and "m", as the analysis hears them, they shut over that
-(`PortraitHead.lips`, the animator's `mouthClose`): lips are light, the damping does not hold them back. The
-network shuts them on GRID's speakers, but hardly ever on a synthetic voice, whose closures fall to a silence no
-room has (2026-11-29). The damping delays them by about 15 ms, so a portrait reads the lips that much further
-ahead (`HeadModel.voiceLead`), live and in the file mode, when the analysis has them that far. The animator
-passes them on as they come: followed once more, in 20 ms, the mouth fell 45 ms behind the real lips (s20,
-2026-11-29); now about 10 ms (2026-11-29, four speakers).
+**The mouth's pace.** Followed as is, the animator's mouth twitched on a photograph. The portrait's lips are damped as
+a jaw with its weight (`PortraitHead.damp`: critically, in about 25 ms, never beyond their target), their six
+coordinates alike; on "p", "b" and "m", as the analysis hears them, they shut over that (`PortraitHead.lips`, the
+animator's `mouthClose`): lips are light, the damping does not hold them back. The damping delays them by about 15 ms,
+so a portrait reads the lips that much further ahead (`HeadModel.voiceLead`), live and in the file mode, when the
+analysis has them that far.
 
 With the rules (§ 6.1), damped in 45 ms, without the lips, and with a jaw slower to come back up (2026-11-28),
 the mouth was fluid but no longer kept time with the voice. Measured on five French and English sentences and
@@ -557,18 +517,18 @@ three of the clips (84 closures of the lips): it shut on 14 % of the "p", "b" an
 three lost. Now: 89 % and 4.1, with fewer jolts than the 3D heads, the mouth about 40 ms ahead of the sound as
 theirs. The jaw comes back up in 50 ms and the lips meet in 15 (§ 7.1, point 3), for every head.
 
-**The mouth's shapes.** The model's own controls open the mouth (its lip ratio) and narrow it (its pursing), but
-never round it: the first portraits never said "o". The shapes were then taken from people speaking, four of
-them ("a", "o", "ou", "i") mixed over 8 openings and 3 roundnesses (2026-11-28): a mouth that only opened and
-rounded. They are now the **key mouths** (`tools/mouth/keys.py`): GRID's speakers' lips, every frame, against
-their rest, in the speaking mouth's six main modes (95 % of its movement); k-means keeps 32 of them, the rest
-one, spread by a quarter so that the widest stay within reach. Laid on the portrait's lips alone, twice as far
-as GRID's lips moved: from GRID's small faces (360 × 288), LivePortrait's motion reads about half of a mouth's
-opening. Drawn as read, a key mouth opened half as wide as the speakers' own lips near it (the inner lips' gap
-over the mouth's width at rest: 0.12 against 0.24); drawn twice as far, 0.18 to 0.30 against 0.24 to 0.30, its
-widest as wide as theirs. A frame mixes the four nearest: they keep 94 % of the real lips' movement, 92 % of the
-network's. Taken from the median of all the frames rather than the rest, the keys sat up to a third of their
-range off the network's mouths, and kept 90 % of them.
+**The mouth's shapes.** The model's own controls open the mouth (its lip ratio) and narrow it (its pursing), but never
+round it: the first portraits never said "o". The shapes were then taken from people speaking, four of them ("a", "o",
+"ou", "i") mixed over 8 openings and 3 roundnesses (2026-11-28): a mouth that only opened and rounded. They are now
+the **key mouths** (`tools/mouth/keys.py`): GRID's speakers' lips, every frame, against their rest, in the speaking
+mouth's six main modes (95 % of its movement); k-means keeps 32 of them, the rest one, spread by a quarter so that the
+widest stay within reach. Laid on the portrait's lips alone, twice as far as GRID's lips moved: from GRID's small
+faces (360 × 288), LivePortrait's motion reads about half of a mouth's opening. Drawn as read, a key mouth opened half
+as wide as the speakers' own lips near it (the inner lips' gap over the mouth's width at rest: 0.12 against 0.24);
+drawn twice as far, 0.18 to 0.30 against 0.24 to 0.30, its widest as wide as theirs. A frame mixes the four nearest:
+they keep 94 % of the real lips' movement. From 2026-11-29 the network's lips picked them (§ 6.3); since 2026-12-06
+the four vowels pick them again, mixed by the rules: each stands where its lips lie among the keys' modes
+(`tools/mouth/vowels.py`: "a" keeps 86 % of its lips there, "o" 78 %, "i" 63 %, "ou" 53 %).
 
 **The frame.** The window frames the head, hair included: at most 62 % of its height and 80 % of its width,
 its top 12 % below the window's, centred. The portrait's own edges fade out: a still cut at the top of the
@@ -838,7 +798,7 @@ links the app: fewer moving parts, and the repository's convention. Contents of 
 Sources/
   VisageApp/       SwiftUI + AppKit: the face's window (2 modes), menu bar, settings, "Connect my AI"
   AudioSource/     process discovery, Core Audio tap, ring buffer, delayed playback
-  VoiceAnalysis/   frames, energy, F0, LPC and formants, fricatives, closures, normalisation; the learnt lips
+  VoiceAnalysis/   frames, energy, F0, LPC and formants, fricatives, closures, normalisation
   FaceAnimation/   mapping to ARKit, anticipation, springs, prosody, states, gaze
   HoloRenderer/    the portraits and the point head, the hologram's layers and shaders, halo, parallax
   Shared/          host clock, the brand's geometry, what Visage shares with Claude Code's voice
@@ -847,12 +807,11 @@ Sources/
 Resources/
   Faces/           the portraits (one folder each, a bust's poses and gestures in its bust/) and faces.json,
                    made by tools/portraits
-  Mouth/           the network that reads the lips from the voice, made by tools/mouth (§ 6.3)
   en.lproj/, fr.lproj/
 Tests/             one folder per module, and TestRunner.swift, the tests' entry point
 claude-code/       Claude Code's plugin: its hooks and bin/visage-hook (§ 4.4)
 tools/portraits/   the portraits' chain (§ 8.1)
-tools/mouth/       the learnt lips' chain (§ 6.3)
+tools/mouth/       the key mouths' chain (§ 6.3)
 tools/doc-images.sh  the pictures of data/doc/VISAGE.md, made with --snapshot and --render
 brand/             the brand kit (kit/) and the files it writes: logos, animations, icon
 pilot/             the pilot (lot 0)
@@ -906,17 +865,16 @@ the same gate.
   (over two and a half hours of conversation, at rest more than 95 % of the time), gestures in silence played to
   their end under the voice, 15 to 30 s apart, a pose without gestures holding still, the same scenes for the same
   seed.
-- **Portraits**: each portrait of `Resources/Faces` loads, with its 35 expressions and its key mouths'
-  coordinates, its matte, its 35 flows and its mouth's inside, under 8 MB; the lips pick the nearest key
-  mouths (the rest at rest, one key on it, two halfway), the jaw going down as they mix; every frame's weights
-  add up to one; the face turns towards the viewer with the 3D head's signs; the lids; the portrait fills the
-  window's height; a bust's pose fills its own; every bust, as shipped: its poses framed whole, each with a gesture
-  that comes back on its still; Nova's gesture movie decoded onto the GPU, its picture over its matte.
+- **Portraits**: each portrait of `Resources/Faces` loads, with its 35 expressions and its key mouths' coordinates,
+  its matte, its 35 flows and its mouth's inside, under 8 MB; the lips pick the nearest key mouths (the rest at rest,
+  one key on it, two halfway), the jaw going down as they mix; the jaw and the funnel make the vowels' lips (shut at
+  rest, an "a" open and spread, an "o" round, an "ou" barely open); every frame's weights add up to one; the face
+  turns towards the viewer with the 3D head's signs; the lids; the portrait fills the window's height; a bust's pose
+  fills its own; every bust, as shipped: its poses framed whole, each with a gesture that comes back on its still;
+  Nova's gesture movie decoded onto the GPU, its picture over its matte.
 - **Gestures**: there and back, the movie's frame and the frame one way it shows; the gesture rising over the
   still and fading back into it; a gesture's index and flows, one per frame; a bust's poses fading one into the
   next without the person turning half transparent.
-- **The learnt lips**: the app's network gives the training code's mouths on a probe sound, whatever the
-  sample rate, and alike for a louder voice once its level is known (§ 6.3).
 - **Ring buffer**: concurrently, producer against consumer.
 - **File mode**: Visage reads an audio file instead of an app. It serves tuning without an AI, demos, and
   **offline video rendering** (`.mov` through AVAssetWriter), to compare two versions frame by frame. It
@@ -1010,7 +968,7 @@ the same gate.
   [Hugging Face](https://huggingface.co/KlingTeam/LivePortrait).
 - [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN): image enlargement, BSD-3.
 - [The GRID audiovisual sentence corpus](https://zenodo.org/records/3625687): Martin Cooke, Jon Barker,
-  Stuart Cunningham and Xu Shao (2006), CC BY 4.0; the learnt lips' teacher (§ 6.3).
+  Stuart Cunningham and Xu Shao (2006), CC BY 4.0; the key mouths' speakers (§ 8.1).
 - [MakeHuman — licence](https://static.makehumancommunity.org/about/license.html): CC0 assets, MPFB's code
   under GPL (the faces until 2026-11-28).
 - [MPFB 2.0.16 — release notes](https://static.makehumancommunity.org/mpfb/releases/release_2016.html):

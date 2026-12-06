@@ -336,9 +336,8 @@ It needs the models and a Python environment for them, about 1.8 GB, listed in
 [make.sh](/data/sources/visage/tools/portraits/make.sh): only to make a face,
 and deletable afterwards. The faces' names and genders are in
 [faces.json](/data/sources/visage/Resources/Faces/faces.json).
-[tools/mouth/](/data/sources/visage/tools/mouth/) remakes the lips' network and
-the key mouths from the GRID corpus (about 4 GB for the speakers used, deletable
-afterwards too).
+[tools/mouth/](/data/sources/visage/tools/mouth/) remakes the key mouths from
+the GRID corpus (about 4 GB for the speakers used, deletable afterwards too).
 
 Nova also has a **bust**: the same person from the waist up, clothed, in five
 poses (leaning on her hand, a little wave, thoughtful, explaining, a look over
@@ -398,15 +397,14 @@ the answer goes unnoticed.
 
 **Light, and offline.** The voice is analysed with plain signal processing:
 energy and voicing, pitch (YIN), vowel formants (LPC), fricatives, lip and
-tongue closures. A portrait's lips come from a small network, 1.8 MB, learnt
-from people filmed speaking (the
+tongue closures. From them a portrait's mouth opens with the jaw, rounds on "o"
+and "ou" and shuts on "p", "b" and "m", mixed from four vowels measured on real
+faces and drawn by 32 key mouths taken from people filmed speaking (the
 [GRID corpus](https://zenodo.org/records/3625687), by Martin Cooke, Jon Barker,
-Stuart Cunningham and Xu Shao, CC BY 4.0): every 10 ms it reads where their
-lips would be, opening, spreading, rounding and pressing as theirs did. It
-hears sounds, not words, and runs on every Mac, Intel included: a few matrix
-products, no model runtime, nothing sent anywhere. Each displayed frame is
-computed for the sample that will be heard when that frame shows, Bluetooth
-latency included (*Lip offset*).
+Stuart Cunningham and Xu Shao, CC BY 4.0). It hears sounds, not words, and runs
+on every Mac, Intel included: no model runtime, nothing sent anywhere. Each
+displayed frame is computed for the sample that will be heard when that frame
+shows, Bluetooth latency included (*Lip offset*).
 
 **Alive at rest.** Between sentences the face breathes, blinks, glances away
 and comes back, drifts a little, and now and then shows a micro-expression,

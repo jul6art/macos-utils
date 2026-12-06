@@ -28,11 +28,8 @@ struct PortraitTests {
         expressionFlowBox: [0.2, 0.2, 0.8, 0.9], mouthBox: [0.35, 0.6, 0.65, 0.8],
         jaw: [0, 0.04, 0.03, 0, 0, 0, 0.002], insideJaw: 0.04, surfaceSize: [25, 20])
 
-    private func pose(
-        _ shapes: [(FaceShape, Float)] = [], head: SIMD3<Float> = .zero, lips: SIMD8<Float> = .zero
-    ) -> FacePose {
+    private func pose(_ shapes: [(FaceShape, Float)] = [], head: SIMD3<Float> = .zero) -> FacePose {
         var pose = FacePose()
-        pose.mouth = lips
         for (shape, weight) in shapes { pose[shape] = weight }
         pose.head = head
         return pose
@@ -82,13 +79,32 @@ struct PortraitTests {
     func mouth() {
         let rest = PortraitHead.frame(index, pose: pose(), viewer: .zero)
         #expect(weight(of: "k00", in: rest.mouth) > 0.99)
-        let open = PortraitHead.frame(index, pose: pose(lips: SIMD8(-1, 0, 0, 0, 0, 0, 0, 0)), viewer: .zero)
+        let open = PortraitHead.frame(index, pose: pose(), viewer: .zero, mouth: SIMD8(-1, 0, 0, 0, 0, 0, 0, 0))
         #expect(weight(of: "k01", in: open.mouth) > 0.99)
-        let halfway = PortraitHead.frame(index, pose: pose(lips: SIMD8(-0.5, 0, 0, 0, 0, 0, 0, 0)), viewer: .zero)
+        let halfway = PortraitHead.frame(
+            index, pose: pose(), viewer: .zero, mouth: SIMD8(-0.5, 0, 0, 0, 0, 0, 0, 0))
         #expect(abs(weight(of: "k00", in: halfway.mouth) - 0.5) < 0.01)
         #expect(abs(weight(of: "k01", in: halfway.mouth) - 0.5) < 0.01)
         // The jaw, for the inside's lower teeth: as the key mouths mix.
         #expect(rest.jaw < 1e-4 && abs(open.jaw - 0.04) < 1e-3 && abs(halfway.jaw - 0.02) < 1e-3)
+    }
+
+    @Test("the jaw and the funnel make the lips of the vowels: shut at rest, an a, a round o, an ou pushed out")
+    func vowels() {
+        let rest = pose([(.jawOpen, 0.06)])
+        #expect(PortraitHead.mouth(rest) == .zero)
+        #expect(weight(of: "k00", in: PortraitHead.frame(index, pose: rest, viewer: .zero).mouth) > 0.99)
+        let vowels = PortraitHead.vowels
+        let a = PortraitHead.mouth(pose([(.jawOpen, 0.69)]))
+        #expect(simd_distance(a, vowels.a + 0.3 * vowels.i) < 1e-4)
+        let o = PortraitHead.mouth(pose([(.jawOpen, 0.69), (.mouthFunnel, 0.6)]))
+        #expect(simd_distance(o, vowels.o) < 1e-4)
+        let ou = PortraitHead.mouth(pose([(.jawOpen, 0.09), (.mouthFunnel, 0.6)]))
+        #expect(simd_distance(ou, 1.3 * 0.6 * vowels.ou + 0.4 * vowels.o) < 1e-4)
+        // In the key mouths' modes, the first opens the mouth (negative), the second spreads it: an "a" opens wide
+        // and spreads, an "o" as wide and rounds, an "ou" barely opens.
+        #expect(a[0] < -2.5 && o[0] < -2.5 && ou[0] > -2)
+        #expect(a[1] > 0.5 && o[1] < -0.5 && ou[1] < -0.5)
     }
 
     @Test("every frame's weights add up to one and stay in the library, whatever the pose")
@@ -96,8 +112,8 @@ struct PortraitTests {
         for step in 0..<40 {
             let t = Float(step) / 39
             let frame = PortraitHead.frame(
-                index, pose: pose(head: SIMD3(t - 0.5, 0.6 - t, 0), lips: SIMD8(2 * t - 1, 1 - t, t, 0, 0, 0, 0, 0)),
-                viewer: SIMD2(2 * t - 1, 1 - 2 * t))
+                index, pose: pose(head: SIMD3(t - 0.5, 0.6 - t, 0)), viewer: SIMD2(2 * t - 1, 1 - 2 * t),
+                mouth: SIMD8(2 * t - 1, 1 - t, t, 0, 0, 0, 0, 0))
             #expect(abs(frame.mouth.map(\.weight).reduce(0, +) - 1) < 1e-5)
             #expect(abs(frame.poses.map(\.weight).reduce(0, +) - 1) < 1e-5)
             #expect(frame.mouth.allSatisfy { index.expressions.indices.contains($0.index) })
@@ -150,9 +166,9 @@ struct PortraitTests {
         #expect(PortraitHead.smile(pose([(.mouthSmileLeft, 0.4), (.mouthSmileRight, 0.4)])) == 0)
         let answering = pose([(.mouthSmileLeft, 0.85), (.mouthSmileRight, 0.85)])
         #expect(PortraitHead.frame(index, pose: answering, viewer: .zero).smile > 0.999)
-        let speaking = pose(
-            [(.mouthSmileLeft, 0.85), (.mouthSmileRight, 0.85)], lips: SIMD8(-1, 0, 0, 0, 0, 0, 0, 0))
-        #expect(PortraitHead.frame(index, pose: speaking, viewer: .zero).smile < 0.01)
+        let speaking = PortraitHead.frame(
+            index, pose: answering, viewer: .zero, mouth: SIMD8(-1, 0, 0, 0, 0, 0, 0, 0))
+        #expect(speaking.smile < 0.01)
     }
 
     @Test("the lids: open at rest, half shut halfway, shut in a blink")
