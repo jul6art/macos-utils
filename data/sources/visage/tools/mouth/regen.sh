@@ -13,7 +13,7 @@ for id in "$@"; do
   rm -rf $WORK/keys && mkdir -p $WORK/keys && mv $WORK/expr/k??.png $WORK/keys/
   $PY $DIR/enlarge.py $LAB/esrgan/RealESRGAN_x4plus.pth $WORK/keys/ $WORK/expr4/ 4 2>&1 | grep -E "^ENLARGED|Error"
   mv $WORK/keys/k??.png $WORK/expr/ && rmdir $WORK/keys
-  rm -rf $OUT
+  mkdir -p $OUT && find $OUT -maxdepth 1 -type f -delete   # its bust, in bust/, stays
   $PY $DIR/package.py $WORK $OUT | grep PACKAGE
   $PY $DIR/inside.py $WORK $OUT $LAB/code 2>&1 | grep -E "^INSIDE|Error|Traceback"
   $PY $DIR/hologram.py $WORK $OUT $LAB/depth 2>&1 | grep -E "^HOLOGRAM|Error|Traceback"

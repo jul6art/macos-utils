@@ -53,7 +53,8 @@ echo "==> Animating (LivePortrait)";
 echo "==> Enlarging the expressions";
 "${PY}" "${DIR}/enlarge.py" "${LAB}/esrgan/RealESRGAN_x4plus.pth" "${WORK}/expr/" "${WORK}/expr4/" 4 2>&1 | grep -E "^ENLARGED|Error";
 echo "==> Packaging";
-rm -rf "${OUT}";
+# The portrait's own files go; its bust, in bust/, stays (bust.sh).
+mkdir -p "${OUT}" && find "${OUT}" -maxdepth 1 -type f -delete;
 "${PY}" "${DIR}/package.py" "${WORK}" "${OUT}";
 "${PY}" "${DIR}/inside.py" "${WORK}" "${OUT}" "${LAB}/code";
 "${PY}" "${DIR}/hologram.py" "${WORK}" "${OUT}" "${LAB}/depth";

@@ -67,5 +67,5 @@ json.dump({"size": [W, H], "patch": [int(x0), int(y0), int(x1 - x0), int(y1 - y0
            "yaw": info["yaw"], "pitch": info["pitch"], "flowSize": [fw, fh],
            "eyes": [round(float(v), 4) for v in band], "head": [round(float(v), 4) for v in head],
            "expressions": names}, open(f"{OUT}/portrait.json", "w"), indent=1)
-total = sum(os.path.getsize(f"{OUT}/{f}") for f in os.listdir(OUT))
-print("PACKAGE", OUT, len(os.listdir(OUT)), "files,", round(total / 1e6, 2), "MB")
+files = [f"{OUT}/{f}" for f in os.listdir(OUT) if os.path.isfile(f"{OUT}/{f}")]
+print("PACKAGE", OUT, len(files), "files,", round(sum(map(os.path.getsize, files)) / 1e6, 2), "MB")
