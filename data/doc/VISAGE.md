@@ -316,8 +316,8 @@ to the photograph:
 A portrait-animation model,
 [LivePortrait](https://github.com/KwaiVGI/LivePortrait) (MIT), made each one's
 expressions once, from its still: 32 key mouths, the lips of real people
-speaking, the lids half and wholly shut, a smile, and the head turned over a
-grid of poses.
+speaking, the lids half and wholly shut, a smile, the brows raised, and the head
+turned over a grid of poses.
 [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) (BSD-3) enlarged them, and
 [Depth Anything V2 Small](https://github.com/DepthAnything/Depth-Anything-V2)
 (Apache-2.0) measured each face's relief for the hologram. Visage plays that

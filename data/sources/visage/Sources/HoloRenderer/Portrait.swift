@@ -98,6 +98,8 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
         public var smile: Float = 0
         /// How far the jaw has gone down (`Index.jaw`), as the expressions mix.
         public var jaw: Float = 0
+        /// How far the raised brows' expression moves the brows, by its flow.
+        public var brow: Float = 0
     }
 
     public let index: Index
@@ -219,8 +221,14 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
         SIMD8(-2.7999, -0.9455, -0.3839, -0.0903, -0.4257, 0.2408, 0, 0)
     )
 
+    /// How spread the lips are, 0 to 1: the animator's stretch, on "i", "é" and "s" (0.45 on an "s").
+    public static func spread(_ pose: FacePose) -> Float {
+        min(max((pose[.mouthStretchLeft] + pose[.mouthStretchRight]) / 2 / 0.45, 0), 1)
+    }
+
     /// The lips for `pose`, among the key mouths (spec, § 8.1): the animator's jaw and funnel, as openness and
-    /// roundness, mixed from the four vowels. Unrounded, from closed to "a", a little "i" in its width; rounded,
+    /// roundness, mixed from the four vowels. Unrounded, from closed to "a", a little "i" in its width, more as the
+    /// lips spread (`spread`); rounded,
     /// always a small "o" at least (a rounded vowel barely opens the jaw: as "ou" alone, the lips hardly showed it),
     /// up to a full one, the lips pushed out the more the less it opens. The network that read the lips from the
     /// voice (2026-11-29) moved less, and less in time: on a synthetic voice, its mouth hardly closed while it
@@ -230,7 +238,7 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
         let round = roundness(pose)
         let rounded = min(1, 0.4 + 1.2 * open)
         let a = (1 - round) * open * vowels.a
-        let i = 0.3 * (1 - round) * min(1, open * 3) * vowels.i
+        let i = (1 - round) * max(0.3 * min(1, open * 3), spread(pose)) * vowels.i
         let ou = 1.3 * round * (1 - rounded) * vowels.ou
         return a + i + ou + round * rounded * vowels.o
     }
@@ -239,6 +247,12 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
     /// stands for): fully, as it answers a person's smile (`FaceAnimator.answeringSmile`).
     public static func smile(_ pose: FacePose) -> Float {
         min(max(((pose[.mouthSmileLeft] + pose[.mouthSmileRight]) / 2 - 0.45) / 0.4, 0), 1)
+    }
+
+    /// How high the brows are raised, 0 to 1: the animator lifts them with a rising voice (up to 0.6 on a
+    /// question) and while it thinks (0.15).
+    public static func brow(_ pose: FacePose) -> Float {
+        min(max(pose[.browInnerUp] / 0.5, 0), 1)
     }
 
     /// How shut the lids are, 0 to 1, above their rest.
@@ -324,7 +338,7 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
         let smileJaw = index.expressions.firstIndex(of: "smile").map(jaw) ?? 0
         return Frame(
             mouth: mouth, lid: lid(pose), poses: poses, roll: pose.head.z, smile: smiling,
-            jaw: mouthJaw + (smileJaw - mouthJaw) * smiling)
+            jaw: mouthJaw + (smileJaw - mouthJaw) * smiling, brow: index.expressions.contains("brow") ? brow(pose) : 0)
     }
 
     /// How long the mouth takes to follow, in seconds (`damp`).
@@ -350,6 +364,8 @@ public final class PortraitHead: HeadModel, @unchecked Sendable {
     var halfShut: MTLTexture? { index.expressions.firstIndex(of: "half").map { expressions[$0] } }
     var shut: MTLTexture? { index.expressions.firstIndex(of: "blink").map { expressions[$0] } }
     var smiling: MTLTexture? { index.expressions.firstIndex(of: "smile").map { expressions[$0] } }
+    /// The raised brows' layer among the expressions' flows, or the first's.
+    var browLayer: Float { Float(index.expressions.firstIndex(of: "brow") ?? 0) }
     /// The half-shut lids', the shut lids' and the smile's layers among the expressions' flows, or the first's.
     var otherLayers: SIMD3<Float> {
         func layer(_ name: String) -> Float { Float(index.expressions.firstIndex(of: name) ?? 0) }

@@ -296,6 +296,7 @@ public final class HoloRenderer: @unchecked Sendable {
         var faceX: SIMD4<Float>
         var faceY: SIMD4<Float>
         var oval: SIMD4<Float>
+        var brows: SIMD4<Float>
         var lid: Float
         var realism: Float
         var opacity: Float
@@ -362,6 +363,7 @@ public final class HoloRenderer: @unchecked Sendable {
                     $0.gesture.index.oval[0], $0.gesture.index.oval[1], $0.gesture.index.oval[2],
                     $0.gesture.index.oval[3])
             } ?? .zero,
+            brows: SIMD4(portrait.browLayer, frame.brow, 0, 0),
             lid: frame.lid, realism: settings.realism,
             opacity: opacity, glow: uniforms.glow, aspect: size.x / size.y, density: Self.portraitDensity,
             time: uniforms.time, lines: Self.portraitLines)

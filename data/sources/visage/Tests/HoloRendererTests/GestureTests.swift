@@ -91,7 +91,7 @@ struct GestureTests {
                 let portrait = try decoder.decode(
                     PortraitHead.Index.self, from: Data(contentsOf: bust.appending(path: "\(pose)/portrait.json")))
                 #expect(portrait.frame == [0, 0, 1, 1], "\(face) \(pose)")
-                #expect(portrait.expressions.count == 35, "\(face) \(pose)")
+                #expect(portrait.expressions.count == 36 && portrait.expressions.last == "brow", "\(face) \(pose)")
             }
             let gestures = bust.appending(path: "gestures")
             var posed = Set<String>()

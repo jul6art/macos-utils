@@ -334,7 +334,8 @@
   "k31",
   "half",
   "blink",
-  "smile"
+  "smile",
+  "brow"
  ],
  "mouthBox": [
   0.36139,
@@ -377,9 +378,11 @@
   0.07944,
   0.0,
   0.0,
-  0.00417
+  0.00417,
+  0.0
  ],
  "insideJaw": 0.07944,
+ "tilt": 0.0,
  "expressionFlowSize": [
   114,
   124

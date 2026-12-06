@@ -18,15 +18,16 @@ struct PortraitTests {
         return (try? JSONDecoder().decode([Entry].self, from: data).map(\.id)) ?? []
     }
 
-    /// A small library: four key mouths (the rest, open, open and round, pressed), a 3 × 3 grid of poses.
+    /// A small library: four key mouths (the rest, open, open and round, pressed), the lids, a smile, the brows
+    /// raised, a 3 × 3 grid of poses.
     private let index = PortraitHead.Index(
         size: [100, 80], patch: [0, 0, 100, 80],
         keys: [[0, 0, 0, 0, 0, 0], [-1, 0, 0, 0, 0, 0], [-1, 1, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0]], yaw: [-10, 0, 10],
         pitch: [-5, 0, 5],
         flowSize: [8, 6], eyes: [0.2, 0.3, 0.8, 0.5], head: [0.25, 0.05, 0.75, 0.8],
-        expressions: ["k00", "k01", "k02", "k03", "half", "blink", "smile"], expressionFlowSize: [8, 6],
+        expressions: ["k00", "k01", "k02", "k03", "half", "blink", "smile", "brow"], expressionFlowSize: [8, 6],
         expressionFlowBox: [0.2, 0.2, 0.8, 0.9], mouthBox: [0.35, 0.6, 0.65, 0.8],
-        jaw: [0, 0.04, 0.03, 0, 0, 0, 0.002], insideJaw: 0.04, surfaceSize: [25, 20])
+        jaw: [0, 0.04, 0.03, 0, 0, 0, 0.002, 0], insideJaw: 0.04, surfaceSize: [25, 20])
 
     private func pose(_ shapes: [(FaceShape, Float)] = [], head: SIMD3<Float> = .zero) -> FacePose {
         var pose = FacePose()
@@ -47,7 +48,7 @@ struct PortraitTests {
             let directory = Self.faces.appending(path: id)
             let head = try PortraitHead(directory: directory, device: device)
             let index = head.index
-            #expect(index.expressions.count == index.keys.count + 3, "\(id)")
+            #expect(index.expressions.count == index.keys.count + 4 && index.expressions.last == "brow", "\(id)")
             #expect(index.keys.allSatisfy { $0.count == 6 } && index.keys[0].allSatisfy { $0 == 0 }, "\(id)")
             #expect(head.expressions.count == index.expressions.count)
             #expect(head.flows.arrayLength == index.yaw.count * index.pitch.count)
@@ -101,6 +102,9 @@ struct PortraitTests {
         #expect(simd_distance(o, vowels.o) < 1e-4)
         let ou = PortraitHead.mouth(pose([(.jawOpen, 0.09), (.mouthFunnel, 0.6)]))
         #expect(simd_distance(ou, 1.3 * 0.6 * vowels.ou + 0.4 * vowels.o) < 1e-4)
+        // An "s", the jaw barely open and the lips spread: the "i" whole.
+        let s = PortraitHead.mouth(pose([(.jawOpen, 0.1), (.mouthStretchLeft, 0.45), (.mouthStretchRight, 0.45)]))
+        #expect(simd_distance(s, (0.1 - 0.09) / 0.6 * vowels.a + vowels.i) < 1e-4)
         // In the key mouths' modes, the first opens the mouth (negative), the second spreads it: an "a" opens wide
         // and spreads, an "o" as wide and rounds, an "ou" barely opens.
         #expect(a[0] < -2.5 && o[0] < -2.5 && ou[0] > -2)
@@ -169,6 +173,22 @@ struct PortraitTests {
         let speaking = PortraitHead.frame(
             index, pose: answering, viewer: .zero, mouth: SIMD8(-1, 0, 0, 0, 0, 0, 0, 0))
         #expect(speaking.smile < 0.01)
+    }
+
+    @Test("the brows: still at rest, raised as the voice rises, never on a portrait without them")
+    func brows() {
+        #expect(PortraitHead.frame(index, pose: pose(), viewer: .zero).brow == 0)
+        let halfway = PortraitHead.frame(index, pose: pose([(.browInnerUp, 0.25)]), viewer: .zero)
+        #expect(abs(halfway.brow - 0.5) < 1e-5)
+        #expect(PortraitHead.frame(index, pose: pose([(.browInnerUp, 0.6)]), viewer: .zero).brow == 1)
+        let without = PortraitHead.Index(
+            size: index.size, patch: index.patch, keys: index.keys, yaw: index.yaw, pitch: index.pitch,
+            flowSize: index.flowSize, eyes: index.eyes, head: index.head,
+            expressions: Array(index.expressions.dropLast()), expressionFlowSize: index.expressionFlowSize,
+            expressionFlowBox: index.expressionFlowBox,
+            mouthBox: index.mouthBox, jaw: Array(index.jaw.dropLast()), insideJaw: index.insideJaw,
+            surfaceSize: index.surfaceSize)
+        #expect(PortraitHead.frame(without, pose: pose([(.browInnerUp, 0.6)]), viewer: .zero).brow == 0)
     }
 
     @Test("the lids: open at rest, half shut halfway, shut in a blink")

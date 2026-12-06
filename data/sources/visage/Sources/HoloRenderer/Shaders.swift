@@ -188,6 +188,7 @@ enum HoloShaders {
             float4 faceX;        // the affine from the gesture's frame to the still, where the face lies: a, b, c
             float4 faceY;        // and d, e, f
             float4 oval;         // the face's oval on the still: centre, radii (in the picture's heights)
+            float4 brows;        // the raised brows' layer in the expressions' flows; their weight
             float lid;           // 0 open, 0.5 half shut, 1 shut
             float realism;       // 0 the hologram's points, 1 the photograph
             float opacity;       // a change of face fades it
@@ -233,7 +234,8 @@ enum HoloShaders {
         /// as their weights; each expression's colour is brought onto that one shape before they mix, so that a mouth
         /// between two of them is one mouth, never two laid over each other. Each brings its lips only: behind them,
         /// the mouth's inside is the face's one, its upper teeth still, its lower teeth and tongue gone down with the
-        /// jaw, so that no tooth comes and goes from one expression to the next. Then the lids, likewise.
+        /// jaw, so that no tooth comes and goes from one expression to the next. Then the lids, likewise; and the
+        /// brows, raised by their expression's own flow, which moves them alone, whatever the face's tilt.
         static Look lookAt(float2 at, constant PortraitUniforms& p, sampler s, texture2d<float> base,
                            texture2d<float> m0, texture2d<float> m1, texture2d<float> m2, texture2d<float> m3,
                            texture2d<float> halfShut, texture2d<float> shut, texture2d<float> smiling,
@@ -256,6 +258,7 @@ enum HoloShaders {
                 float2 lids = p.lid < 0.5 ? mix(flow, fh, p.lid * 2.0) : mix(fh, fs, p.lid * 2.0 - 1.0);
                 flow = mix(flow, lids, band);
             }
+            if (p.brows.y > 0.0) { flow += flowAt(moves, p, at, p.brows.x) * p.brows.y; }
             Look look;
             look.rest = at + flow;
             look.inside = 0.0;

@@ -323,8 +323,9 @@ the **gaze** (the eyes' rotation).
    one shape to the next.
 4. **Closures first**: on "b", "p" and "m", the lips' closure wins over the jaw for 40 to 80 ms. That is
    what the eye checks.
-5. **The voice moves the whole face**: a rising intonation lifts the brows; a stressed syllable (a peak of
-   energy and F0) gives a small nod; at the end of a sentence, the head settles and a blink becomes likely.
+5. **The voice moves the whole face**: a rising intonation lifts the brows (a portrait's too, since 2026-12-06:
+   § 8.1); a stressed syllable (a peak of energy and F0) gives a small nod; at the end of a sentence, the head
+   settles and a blink becomes likely.
 6. **Four states**: *speaking* (this § 7.1), *listening*, *thinking* and *waiting*, detailed in § 7.2.
 7. **Gaze**: towards the camera by default. As an option, Vision finds your face in the camera's image, and
    the gaze, then the head, follow you. Nothing is recorded.
@@ -428,7 +429,7 @@ tools/portraits/
   visemes.npz          their lips, committed: the portraits' mouth is mixed from them (tools/mouth/vowels.py)
   portrait_lib.py      LivePortrait (MIT), on Apple's GPU: the face's expressions, frontal, in its 512 crop
                        (the 32 key mouths, laid on the lips' keypoints only; the lids half and wholly shut;
-                       a smile, as LivePortrait's own editor makes one),
+                       a smile and the brows raised, as LivePortrait's own editor makes them),
                        and the whole portrait turned over a grid of poses (yaw −15° to 15° by 5°, pitch −6°
                        to 6° by 3°)
   package.py           the expressions enlarged again and pasted back, the matte, the flows, the index
@@ -456,9 +457,8 @@ a free tool run at home is), Real-ESRGAN's x4plus weights (BSD-3), Depth Anythin
 
 **What a portrait holds** (`Resources/Faces/<id>/`, about 5.5 MB):
 - `base.jpg`, the enlarged portrait (1212 × 1008), frontal, mouth closed;
-- 35 expressions (the key mouths `k00.jpg` to `k31.jpg`, `half.jpg`, `blink.jpg`, `smile.jpg`): the face
-  re-drawn, over the moving face only (its jaw's way down included, faded out around it), a third of the
-  portrait;
+- 36 expressions (the key mouths `k00.jpg` to `k31.jpg`, `half.jpg`, `blink.jpg`, `smile.jpg`, `brow.jpg`): the face
+  re-drawn, over the moving face only (its jaw's way down included, faded out around it), a third of the portrait;
 - `matte.png`, the person;
 - `flows.bin`: for each of the 35 poses, where each point of the turned portrait lies on the frontal one
   (64 × 53, half floats), measured by optical flow between the model's turned and frontal portraits;
@@ -475,13 +475,16 @@ a free tool run at home is), Real-ESRGAN's x4plus weights (BSD-3), Depth Anythin
   flows' sizes, the mouth's box, each expression's jaw, the face's own tilt.
 
 **How a frame is drawn** (`PortraitHead`, § 8.2): the lips of the rules (`PortraitHead.mouth`: the jaw's openness and
-the lips' roundness, mixed from the vowels "a", "i", "ou" and "o", each where it stands among the key mouths) pick the
-four nearest key mouths, each weighted by a Gaussian of its distance against the nearest's (`keyMouths`, 0.25 wide);
-the lids (`eyeBlink`) lay the half-shut, then the shut eyes over the eyes' band; the head's pose, turned towards the
-viewer as the 3D head was, picks the four flows around it. The expression is **warped** by the blended flow, never two
-poses laid over each other: laid over, they showed the eyes twice. The tilt turns the picture about the neck. The
-model counts its angles the other way round from Visage, on both axes: `PortraitHead.angles` converts them, and a test
-pins the signs.
+the lips' roundness, mixed from the vowels "a", "i", "ou" and "o", each where it stands among the key mouths, the "i"
+whole as the lips spread on "i", "é" and "s") pick the four nearest key mouths, each weighted by a Gaussian of its
+distance against the nearest's (`keyMouths`, 0.25 wide); the lids (`eyeBlink`) lay the half-shut, then the shut eyes
+over the eyes' band; the brows (`browInnerUp`, a rising voice's, 0.5 for the whole) are raised by their expression's
+flow alone, added to the others': it moves the brows and nothing else, whatever the face's tilt ("the face is frozen",
+2026-12-06: the animator lifted them, nothing drew them; their image laid over the top of the eyes' band missed half
+of a brow on a face leaning on its hand); the head's pose, turned towards the viewer as the 3D head was, picks the
+four flows around it. The expression is **warped** by the blended flow, never two poses laid over each other: laid
+over, they showed the eyes twice. The tilt turns the picture about the neck. The model counts its angles the other way
+round from Visage, on both axes: `PortraitHead.angles` converts them, and a test pins the signs.
 
 **One shape, never two mouths.** A frame mixes four expressions (and the lids' images), and a plain mix of
 their pictures showed two mouths at once whenever it went from one to the next: the mouth seemed to blink
@@ -534,8 +537,8 @@ the four vowels pick them again, mixed by the rules: each stands where its lips 
 its top 12 % below the window's, centred. The portrait's own edges fade out: a still cut at the top of the
 hair (Nova's bun) or the shoulders never end on a line.
 
-**The limits**: the head turns 15° each way and nods 6°; beyond, it stops. The gaze stays on the viewer. A
-portrait's 36 images take about 155 MB of GPU memory (140 MB before the key mouths).
+**The limits**: the head turns 15° each way and nods 6°; beyond, it stops. The gaze stays on the viewer. A portrait's
+37 images take about 157 MB of GPU memory (140 MB before the key mouths, 155 MB before the raised brows).
 
 **Choosing the face**: a grid of thumbnails in the settings (each portrait at rest, made the first time the
 window opens, off the main thread), a list of names in the menu; the charter's point head besides. The new
@@ -876,13 +879,14 @@ the same gate.
   (over two and a half hours of conversation, at rest more than 95 % of the time), gestures in silence played to
   their end under the voice, 15 to 30 s apart, a pose without gestures holding still, the same scenes for the same
   seed.
-- **Portraits**: each portrait of `Resources/Faces` loads, with its 35 expressions and its key mouths' coordinates,
-  its matte, its 35 flows and its mouth's inside, under 8 MB; the lips pick the nearest key mouths (the rest at rest,
-  one key on it, two halfway), the jaw going down as they mix; the jaw and the funnel make the vowels' lips (shut at
-  rest, an "a" open and spread, an "o" round, an "ou" barely open); every frame's weights add up to one; the face
-  turns towards the viewer with the 3D head's signs; the lids; the portrait fills the window's height; a bust's pose
-  fills its own; every bust, as shipped: its poses framed whole, each with a gesture that comes back on its still;
-  Nova's gesture movie decoded onto the GPU, its picture over its matte.
+- **Portraits**: each portrait of `Resources/Faces` loads, with its 36 expressions (the raised brows last) and its key
+  mouths' coordinates, its matte, its 35 flows and its mouth's inside, under 8 MB; the lips pick the nearest key
+  mouths (the rest at rest, one key on it, two halfway), the jaw going down as they mix; the jaw and the funnel make
+  the vowels' lips (shut at rest, an "a" open and spread, an "o" round, an "ou" barely open, an "s" spread); the brows
+  still at rest, raised as the voice rises, never on a portrait without them; every frame's weights add up to one; the
+  face turns towards the viewer with the 3D head's signs; the lids; the portrait fills the window's height; a bust's
+  pose fills its own; every bust, as shipped: its poses framed whole, each with a gesture that comes back on its
+  still; Nova's gesture movie decoded onto the GPU, its picture over its matte.
 - **Gestures**: there and back, the movie's frame and the frame one way it shows; the gesture rising over the
   still and fading back into it; a gesture's index and flows, one per frame; a bust's poses fading one into the
   next without the person turning half transparent.
